@@ -29,6 +29,8 @@ pub enum Status {
     Finished,
     Abandoned,
     Removed,
+    /// Waiting for a moderator (places with `require_approval`).
+    Pending,
 }
 
 impl Status {
@@ -37,6 +39,7 @@ impl Status {
             0 => Status::Open,
             1 => Status::Finished,
             2 => Status::Abandoned,
+            4 => Status::Pending,
             _ => Status::Removed,
         }
     }

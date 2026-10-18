@@ -20,6 +20,8 @@ Rust, axum 0.8, diesel + diesel-async, PostgreSQL 18.
 
 The server listens on `BIND_ADDR` (default `127.0.0.1:5431`).
 
+To make your account a site admin (after registering): `cargo run -- make-admin <username>`.
+
 ### Schema changes
 
 Add a migration with the [diesel CLI](https://diesel.rs/guides/getting-started) (`cargo install diesel_cli --no-default-features --features postgres`). Then regenerate the typed schema:

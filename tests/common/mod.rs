@@ -67,13 +67,19 @@ impl TestApp {
         self.state.db.close();
         drop(self.state);
         let mut admin = AsyncPgConnection::establish(&self.admin_url).await.unwrap();
-        admin
-            .batch_execute(&format!(
-                "DROP DATABASE IF EXISTS {} WITH (FORCE)",
-                self.db_name
-            ))
-            .await
-            .unwrap();
+        let drop_sql = format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", self.db_name);
+        // An autovacuum worker (owned by the superuser) can still be attached to a fresh
+        // database; the test role isn't allowed to terminate it, so wait for it to finish.
+        for attempt in 1..=20 {
+            match admin.batch_execute(&drop_sql).await {
+                Ok(()) => return,
+                Err(err) if attempt < 20 => {
+                    let _ = err;
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                }
+                Err(err) => eprintln!("could not drop test database {}: {err}", self.db_name),
+            }
+        }
     }
 
     pub async fn sql(&self, statements: &str) {

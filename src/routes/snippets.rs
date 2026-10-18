@@ -1,24 +1,29 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch, put};
+use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use diesel::prelude::*;
 use diesel::sql_types::{Int8, Text, Uuid as SqlUuid};
 use diesel::upsert::excluded;
-use diesel_async::{AsyncPgConnection, RunQueryDsl};
+use diesel_async::{AsyncConnection, AsyncPgConnection, RunQueryDsl};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::AppState;
 use crate::auth::AuthUser;
 use crate::db::schema::{snippet_votes, snippets, stories};
 use crate::error::{AppError, AppResult};
+use crate::notifications::{self, Kind};
+use crate::places;
 use crate::stories::{self as rules, Status};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/{id}", patch(edit).delete(remove))
         .route("/{id}/vote", put(vote).delete(unvote))
+        .route("/{id}/approve", post(crate::routes::moderation::approve))
+        .route("/{id}/reject", post(crate::routes::moderation::reject))
         .route(
             "/{id}/comments",
             get(crate::routes::comments::list).post(crate::routes::comments::create),
@@ -29,26 +34,41 @@ pub fn router() -> Router<AppState> {
 struct Snippet {
     author_id: i64,
     place_id: i64,
+    story_id: Uuid,
+    depth: i16,
     /// Canon, or a visible candidate in the open round.
     votable: bool,
     is_canon: bool,
 }
 
 async fn load(conn: &mut AsyncPgConnection, id: Uuid) -> AppResult<Snippet> {
-    let (author_id, is_canon, parent_id, status, place_id, story_status, tip) = snippets::table
-        .inner_join(stories::table.on(stories::id.eq(snippets::story_id)))
-        .filter(snippets::id.eq(id))
-        .select((
-            snippets::author_id,
-            snippets::is_canon,
-            snippets::parent_id,
-            snippets::status,
-            stories::place_id,
-            stories::status,
-            stories::canon_tip,
-        ))
-        .first::<(i64, bool, Option<Uuid>, i16, i64, i16, Option<Uuid>)>(conn)
-        .await?;
+    let (author_id, is_canon, parent_id, status, place_id, story_status, tip, story_id, depth) =
+        snippets::table
+            .inner_join(stories::table.on(stories::id.eq(snippets::story_id)))
+            .filter(snippets::id.eq(id))
+            .select((
+                snippets::author_id,
+                snippets::is_canon,
+                snippets::parent_id,
+                snippets::status,
+                stories::place_id,
+                stories::status,
+                stories::canon_tip,
+                snippets::story_id,
+                snippets::depth,
+            ))
+            .first::<(
+                i64,
+                bool,
+                Option<Uuid>,
+                i16,
+                i64,
+                i16,
+                Option<Uuid>,
+                Uuid,
+                i16,
+            )>(conn)
+            .await?;
     let story = Status::from_db(story_status);
     if status != 0 || story == Status::Removed {
         return Err(AppError::NotFound);
@@ -57,6 +77,8 @@ async fn load(conn: &mut AsyncPgConnection, id: Uuid) -> AppResult<Snippet> {
     Ok(Snippet {
         author_id,
         place_id,
+        story_id,
+        depth,
         votable: is_canon || candidate,
         is_canon,
     })
@@ -118,29 +140,80 @@ async fn edit(
     }))
 }
 
-/// Authors can withdraw their candidate from the open round. Removal by moderators comes
-/// with the moderation tools.
+pub const REDACTED_BODY: &str = "[removed by a moderator]";
+
+#[derive(Deserialize, Default)]
+pub struct RemoveQuery {
+    /// Shown to the author in their notification.
+    reason: Option<String>,
+}
+
+/// `DELETE /snippets/{id}`.
+/// - Authors can withdraw their own continuation while its round is open.
+/// - Moderators with the remove-content permission can remove anything: a candidate leaves
+///   the round, a canon part is redacted (the story keeps its shape), and removing the
+///   opening removes the whole story.
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
+    Query(q): Query<RemoveQuery>,
     user: AuthUser,
 ) -> AppResult<StatusCode> {
     let mut conn = state.db.get().await?;
     let snippet = load(&mut conn, id).await?;
-    if snippet.author_id != user.id {
-        return Err(AppError::Forbidden(
-            "You can only delete your own writing.".into(),
-        ));
+    let own_candidate = snippet.author_id == user.id && !snippet.is_canon && snippet.votable;
+    if own_candidate {
+        diesel::update(snippets::table.find(id))
+            .set(snippets::status.eq(2))
+            .execute(&mut conn)
+            .await?;
+        return Ok(StatusCode::NO_CONTENT);
     }
-    if snippet.is_canon || !snippet.votable {
-        return Err(AppError::Conflict(
-            "Only continuations in an open round can be deleted.".into(),
-        ));
+
+    let may_moderate = places::access_by_id(&mut conn, snippet.place_id, &user)
+        .await?
+        .require(places::REMOVE_CONTENT)
+        .is_ok();
+    if !may_moderate {
+        return Err(if snippet.author_id == user.id {
+            AppError::Conflict("Only continuations in an open round can be deleted.".into())
+        } else {
+            AppError::Forbidden("You can only delete your own writing.".into())
+        });
     }
-    diesel::update(snippets::table.find(id))
-        .set(snippets::status.eq(2))
-        .execute(&mut conn)
-        .await?;
+
+    conn.transaction(async |conn| {
+        if snippet.depth == 0 {
+            diesel::update(stories::table.find(snippet.story_id))
+                .set((
+                    stories::status.eq(3),
+                    stories::next_canon_at.eq(None::<chrono::DateTime<chrono::Utc>>),
+                ))
+                .execute(conn)
+                .await?;
+        } else if snippet.is_canon {
+            diesel::update(snippets::table.find(id))
+                .set((snippets::status.eq(3), snippets::body.eq(REDACTED_BODY)))
+                .execute(conn)
+                .await?;
+        } else {
+            diesel::update(snippets::table.find(id))
+                .set(snippets::status.eq(2))
+                .execute(conn)
+                .await?;
+        }
+        if snippet.author_id != user.id {
+            notifications::notify(
+                conn,
+                snippet.author_id,
+                Kind::ContentRemoved,
+                json!({ "story": snippet.story_id, "snippet": id, "reason": q.reason }),
+            )
+            .await?;
+        }
+        Ok::<_, AppError>(())
+    })
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

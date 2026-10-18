@@ -22,6 +22,12 @@ pub enum Kind {
     BadgeEarned = 4,
     /// A top-level comment on something you wrote.
     SnippetComment = 5,
+    PostApproved = 6,
+    PostRejected = 7,
+    /// A moderator removed something you wrote.
+    ContentRemoved = 8,
+    ModeratorAdded = 9,
+    PlaceBanned = 10,
 }
 
 impl FromSql<SmallInt, Pg> for Kind {
@@ -33,6 +39,11 @@ impl FromSql<SmallInt, Pg> for Kind {
             3 => Kind::PlaceTransferred,
             4 => Kind::BadgeEarned,
             5 => Kind::SnippetComment,
+            6 => Kind::PostApproved,
+            7 => Kind::PostRejected,
+            8 => Kind::ContentRemoved,
+            9 => Kind::ModeratorAdded,
+            10 => Kind::PlaceBanned,
             other => return Err(format!("unknown notification kind {other}").into()),
         })
     }

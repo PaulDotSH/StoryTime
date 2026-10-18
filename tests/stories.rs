@@ -351,7 +351,7 @@ async fn last_part_is_always_an_ending_and_ties_go_to_the_earliest() {
         .await;
     assert_eq!(
         res.json,
-        json!({ "id": res.json["id"], "depth": 8, "is_final": true })
+        json!({ "id": res.json["id"], "depth": 8, "is_final": true, "pending": false })
     );
 
     app.cleanup().await;

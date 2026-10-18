@@ -24,7 +24,7 @@ use crate::stories::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", post(create))
-        .route("/{id}", get(show))
+        .route("/{id}", get(show).delete(remove))
         .route("/{id}/candidates", get(candidates))
         .route("/{id}/continue", post(continue_story))
 }
@@ -43,6 +43,8 @@ pub struct NewStory {
 #[derive(Serialize)]
 pub struct Created {
     id: Uuid,
+    /// The place reviews new stories: it appears once a moderator approves it.
+    pending: bool,
 }
 
 async fn create(
@@ -65,9 +67,9 @@ async fn create(
     }
 
     let mut conn = state.db.get().await?;
-    let place_id: i64 = places::table
+    let (place_id, pending): (i64, bool) = places::table
         .filter(places::slug.eq(body.place.trim().to_ascii_lowercase()))
-        .select(places::id)
+        .select((places::id, places::require_approval))
         .first(&mut conn)
         .await
         .optional()?
@@ -102,7 +104,9 @@ async fn create(
                     stories::place_id.eq(place_id),
                     stories::author_id.eq(user.id),
                     stories::title.eq(&title),
-                    stories::next_canon_at.eq(Utc::now() + round),
+                    // Pending stories start their first round when approved.
+                    stories::status.eq(if pending { 4 } else { 0 }),
+                    stories::next_canon_at.eq((!pending).then(|| Utc::now() + round)),
                 ))
                 .returning(stories::id)
                 .get_result(conn)
@@ -114,6 +118,7 @@ async fn create(
                     snippets::depth.eq(0),
                     snippets::body.eq(&text),
                     snippets::is_canon.eq(true),
+                    snippets::status.eq(if pending { 1 } else { 0 }),
                 ))
                 .returning(snippets::id)
                 .get_result(conn)
@@ -136,7 +141,13 @@ async fn create(
         })
         .await?;
 
-    Ok((StatusCode::CREATED, Json(Created { id: story_id })))
+    Ok((
+        StatusCode::CREATED,
+        Json(Created {
+            id: story_id,
+            pending,
+        }),
+    ))
 }
 
 // ------------------------------------------------------------------ read
@@ -152,6 +163,8 @@ pub struct Part {
     created_at: DateTime<Utc>,
     edited_at: Option<DateTime<Utc>>,
     comments: i32,
+    /// Redacted by a moderator (the body is a placeholder).
+    removed: bool,
     /// The viewer's vote (1 / -1); `null` when they haven't voted or aren't signed in.
     my_vote: Option<i16>,
 }
@@ -166,6 +179,7 @@ type PartRow = (
     DateTime<Utc>,
     Option<DateTime<Utc>>,
     i32,
+    i16,
 );
 
 async fn attach_votes(
@@ -188,7 +202,18 @@ async fn attach_votes(
     Ok(rows
         .into_iter()
         .map(
-            |(id, author, body, depth, score, is_final, created_at, edited_at, comments)| Part {
+            |(
+                id,
+                author,
+                body,
+                depth,
+                score,
+                is_final,
+                created_at,
+                edited_at,
+                comments,
+                status,
+            )| Part {
                 my_vote: mine.get(&id).copied(),
                 id,
                 author,
@@ -199,6 +224,7 @@ async fn attach_votes(
                 created_at,
                 edited_at,
                 comments,
+                removed: status == 3,
             },
         )
         .collect())
@@ -239,6 +265,7 @@ macro_rules! part_columns {
             snippets::created_at,
             snippets::edited_at,
             snippets::comment_count,
+            snippets::status,
         )
     };
 }
@@ -249,35 +276,64 @@ async fn show(
     viewer: Option<AuthUser>,
 ) -> AppResult<Json<StoryView>> {
     let mut conn = state.db.get().await?;
-    let (title, place, author, status, canon_depth, canon_tip, next_canon_at, score, comments) =
-        stories::table
-            .inner_join(places::table)
-            .inner_join(users::table)
-            .filter(stories::id.eq(id))
-            .filter(stories::status.ne(3))
-            .select((
-                stories::title,
-                places::slug,
-                users::username,
-                stories::status,
-                stories::canon_depth,
-                stories::canon_tip,
-                stories::next_canon_at,
-                stories::score,
-                stories::comment_count,
-            ))
-            .first::<(
-                String,
-                String,
-                String,
-                i16,
-                i16,
-                Option<Uuid>,
-                Option<DateTime<Utc>>,
-                i32,
-                i32,
-            )>(&mut conn)
-            .await?;
+    let (
+        title,
+        place,
+        author,
+        status,
+        canon_depth,
+        canon_tip,
+        next_canon_at,
+        score,
+        comments,
+        author_id,
+        place_id,
+    ) = stories::table
+        .inner_join(places::table)
+        .inner_join(users::table)
+        .filter(stories::id.eq(id))
+        .filter(stories::status.ne(3))
+        .select((
+            stories::title,
+            places::slug,
+            users::username,
+            stories::status,
+            stories::canon_depth,
+            stories::canon_tip,
+            stories::next_canon_at,
+            stories::score,
+            stories::comment_count,
+            stories::author_id,
+            stories::place_id,
+        ))
+        .first::<(
+            String,
+            String,
+            String,
+            i16,
+            i16,
+            Option<Uuid>,
+            Option<DateTime<Utc>>,
+            i32,
+            i32,
+            i64,
+            i64,
+        )>(&mut conn)
+        .await?;
+    // Pending stories are visible to their author and the place's approvers only.
+    if Status::from_db(status) == Status::Pending {
+        let allowed = match &viewer {
+            Some(v) if v.id == author_id => true,
+            Some(v) => crate::places::access_by_id(&mut conn, place_id, v)
+                .await?
+                .require(crate::places::APPROVE_POSTS)
+                .is_ok(),
+            None => false,
+        };
+        if !allowed {
+            return Err(AppError::NotFound);
+        }
+    }
 
     let rows: Vec<PartRow> = snippets::table
         .inner_join(users::table)
@@ -419,6 +475,9 @@ pub struct Posted {
     depth: i16,
     #[diesel(sql_type = Bool)]
     is_final: bool,
+    /// The place reviews continuations: it joins the round once a moderator approves it.
+    #[diesel(sql_type = Bool)]
+    pending: bool,
 }
 
 async fn continue_story(
@@ -438,8 +497,14 @@ async fn continue_story(
         .first::<(i64, i16, Option<Uuid>)>(&mut conn)
         .await?;
     rules::ensure_not_banned(&mut conn, place_id, user.id).await?;
-    if Status::from_db(status) != Status::Open {
-        return Err(AppError::Conflict("This story has ended.".into()));
+    match Status::from_db(status) {
+        Status::Open => {}
+        Status::Pending => {
+            return Err(AppError::Conflict(
+                "This story is waiting for a moderator's approval.".into(),
+            ));
+        }
+        _ => return Err(AppError::Conflict("This story has ended.".into())),
     }
     if tip != Some(body.expected_tip) {
         return Err(round_moved());
@@ -449,18 +514,19 @@ async fn continue_story(
     // ending rules (forced at the last part, not allowed before MIN_ENDING_DEPTH).
     let inserted = diesel::sql_query(
         "WITH ins AS (
-             INSERT INTO snippets (story_id, parent_id, author_id, depth, body, is_final)
+             INSERT INTO snippets (story_id, parent_id, author_id, depth, body, is_final, status)
              SELECT s.id, s.canon_tip, $2, s.canon_depth + 1, $3,
                     CASE WHEN s.canon_depth + 1 >= $6 THEN true
                          WHEN s.canon_depth + 1 <  $7 THEN false
-                         ELSE $4 END
-             FROM stories s
+                         ELSE $4 END,
+                    CASE WHEN p.require_approval THEN 1 ELSE 0 END
+             FROM stories s JOIN places p ON p.id = s.place_id
              WHERE s.id = $1 AND s.status = 0 AND s.canon_tip = $5
-             RETURNING id, story_id, depth, is_final
+             RETURNING id, story_id, depth, is_final, status = 1 AS pending
          ), touch AS (
              UPDATE stories SET last_activity_at = now() WHERE id IN (SELECT story_id FROM ins)
          )
-         SELECT id, depth, is_final FROM ins",
+         SELECT id, depth, is_final, pending FROM ins",
     )
     .bind::<SqlUuid, _>(story_id)
     .bind::<Int8, _>(user.id)
@@ -491,4 +557,70 @@ fn round_moved() -> AppError {
         "The round just closed and a new part was added. Reload the story to continue from it."
             .into(),
     )
+}
+
+// ------------------------------------------------------------------ remove
+
+#[derive(Deserialize, Default)]
+pub struct RemoveQuery {
+    reason: Option<String>,
+}
+
+/// `DELETE /stories/{id}`: authors can take down their story while it's still just the
+/// opening; moderators with the remove-content permission can remove any story.
+async fn remove(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Query(q): Query<RemoveQuery>,
+    user: AuthUser,
+) -> AppResult<StatusCode> {
+    let mut conn = state.db.get().await?;
+    let (author_id, place_id, canon_depth, title) = stories::table
+        .filter(stories::id.eq(id))
+        .filter(stories::status.ne(3))
+        .select((
+            stories::author_id,
+            stories::place_id,
+            stories::canon_depth,
+            stories::title,
+        ))
+        .first::<(i64, i64, i16, String)>(&mut conn)
+        .await?;
+    let by_author = author_id == user.id && canon_depth == 0;
+    if !by_author {
+        crate::places::access_by_id(&mut conn, place_id, &user)
+            .await?
+            .require(crate::places::REMOVE_CONTENT)
+            .map_err(|_| {
+                if author_id == user.id {
+                    AppError::Conflict(
+                        "Others have added to this story, so only moderators can remove it now."
+                            .into(),
+                    )
+                } else {
+                    AppError::Forbidden("You can't remove this story.".into())
+                }
+            })?;
+    }
+    conn.transaction(async |conn| {
+        diesel::update(stories::table.find(id))
+            .set((
+                stories::status.eq(3),
+                stories::next_canon_at.eq(None::<DateTime<Utc>>),
+            ))
+            .execute(conn)
+            .await?;
+        if author_id != user.id {
+            crate::notifications::notify(
+                conn,
+                author_id,
+                crate::notifications::Kind::ContentRemoved,
+                serde_json::json!({ "story": id, "title": title, "reason": q.reason }),
+            )
+            .await?;
+        }
+        Ok::<_, AppError>(())
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

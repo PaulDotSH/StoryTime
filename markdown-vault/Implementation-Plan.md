@@ -443,6 +443,15 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - Unread counts and retention were already in place (Phases 1–2).
   - 18 integration tests.
 
+- **Phase 4, done (2026-10-18).**
+  - Moderators: the owner or an admin sets permission bitflags; moderators can step down.
+  - Place bans: temporary or permanent, with a reason. They block writing, voting and commenting in that place only. Owners and admins can't be banned. Banning a moderator takes the owner and removes the role.
+  - Approval queue for `require_approval` places: new stories are `pending` (status 4) and visible only to their author and approvers. Approval starts the first round at that moment. Pending continuations join the round on approval, and are retired if their round closed first.
+  - Removal: authors withdraw their own candidates. Moderators remove candidates, redact canon parts (`removed: true`, so the chain stays intact), or remove whole stories via their opening or `DELETE /stories/{id}`. Authors can delete their own story while it's only the opening.
+  - Site admin tools: account bans (read-only access), roles, PlotPoints adjustments recorded in the ledger. `storytime-backend make-admin <username>` bootstraps the first admin.
+  - New notification kinds: approved, rejected, content removed, moderator added, banned.
+  - 22 integration tests.
+
 Phases 0→1→2 are sequential (phase 0 now includes the schema, because the ORM switch would otherwise mean porting to the old schema and then again to the new one). After phase 2, phases 3, 4 and 5 are independent of one another, and phase 6 can start against the phase-2 API.
 
 ## 6. Decisions (settled 2026-10-18)

@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
         .route("/{slug}/transfer", post(transfer))
         .route("/{slug}/tags", post(add_tag))
         .route("/{slug}/tags/{tag_id}", delete(remove_tag))
+        .merge(crate::routes::moderation::place_routes())
 }
 
 #[derive(Queryable, Serialize)]

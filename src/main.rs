@@ -20,6 +20,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let pool = db::pool(&config.database_url, config.pool_size)?;
     db::migrate(&pool).await?;
 
+    // `storytime-backend make-admin <username>`: bootstrap the first site admin.
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("make-admin") {
+        let username = args
+            .get(2)
+            .ok_or("usage: storytime-backend make-admin <username>")?;
+        return make_admin(&pool, username).await;
+    }
+
     let state = AppState {
         db: pool,
         mailer: Mailer::new(&config)?,
@@ -37,5 +46,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             tracing::info!("shutting down");
         })
         .await?;
+    Ok(())
+}
+
+async fn make_admin(
+    pool: &db::DbPool,
+    username: &str,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use diesel::prelude::*;
+    use diesel_async::RunQueryDsl;
+    use storytime_backend::auth::Role;
+    use storytime_backend::db::{lower, schema::users};
+
+    let mut conn = pool.get().await?;
+    let updated = diesel::update(users::table.filter(lower(users::username).eq(lower(username))))
+        .set(users::role.eq(Role::Admin))
+        .execute(&mut conn)
+        .await?;
+    if updated == 0 {
+        return Err(format!("no user named {username:?}").into());
+    }
+    println!("{username} is now a site admin");
     Ok(())
 }

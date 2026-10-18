@@ -1,7 +1,9 @@
+pub mod admin;
 pub mod auth;
 pub mod comments;
 pub mod feed;
 pub mod me;
+pub mod moderation;
 pub mod notifications;
 pub mod places;
 pub mod shop;
@@ -27,6 +29,7 @@ pub fn router() -> Router<AppState> {
         .nest("/stories", stories::router())
         .nest("/snippets", snippets::router())
         .nest("/comments", comments::router())
+        .nest("/admin", admin::router())
         .nest("/notifications", notifications::router())
         .nest("/users", users::router())
         .nest("/shop", shop::router())
