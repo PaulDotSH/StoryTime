@@ -40,25 +40,35 @@ impl PlaceAccess {
     }
 }
 
-/// The place behind `slug` and the caller's permissions in it, in one query. 404 if no such place.
+/// The place behind `slug` and the caller's permissions in it. 404 if no such place.
 pub async fn access(
     conn: &mut AsyncPgConnection,
     slug: &str,
     user: &AuthUser,
 ) -> AppResult<PlaceAccess> {
-    let (place_id, owner_id, mod_perms) = places::table
+    let place_id: i64 = places::table
+        .filter(places::slug.eq(slug))
+        .select(places::id)
+        .first(conn)
+        .await?;
+    access_by_id(conn, place_id, user).await
+}
+
+/// Like [`access`], for callers that already know the place id. One query.
+pub async fn access_by_id(
+    conn: &mut AsyncPgConnection,
+    place_id: i64,
+    user: &AuthUser,
+) -> AppResult<PlaceAccess> {
+    let (owner_id, mod_perms) = places::table
         .left_join(
             place_moderators::table.on(place_moderators::place_id
                 .eq(places::id)
                 .and(place_moderators::user_id.eq(user.id))),
         )
-        .filter(places::slug.eq(slug))
-        .select((
-            places::id,
-            places::owner_id,
-            place_moderators::perms.nullable(),
-        ))
-        .first::<(i64, i64, Option<i32>)>(conn)
+        .filter(places::id.eq(place_id))
+        .select((places::owner_id, place_moderators::perms.nullable()))
+        .first::<(i64, Option<i32>)>(conn)
         .await?;
 
     let perms = if owner_id == user.id || user.role == Role::Admin {

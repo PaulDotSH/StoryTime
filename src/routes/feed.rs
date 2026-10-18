@@ -62,6 +62,7 @@ pub struct StoryCard {
     max_parts: i16,
     next_canon_at: Option<DateTime<Utc>>,
     score: i32,
+    comments: i32,
     excerpt: String,
     /// Continuations competing in the open round.
     candidates: i64,
@@ -87,6 +88,7 @@ struct Row {
     score: i32,
     hot: f64,
     last_activity_at: DateTime<Utc>,
+    comment_count: i32,
 }
 
 pub async fn global(
@@ -164,6 +166,7 @@ async fn load(
             stories::score,
             stories::hot,
             stories::last_activity_at,
+            stories::comment_count,
         ))
         .limit(limit + 1)
         .into_boxed();
@@ -348,6 +351,7 @@ async fn decorate(conn: &mut AsyncPgConnection, rows: Vec<Row>) -> AppResult<Vec
             max_parts: MAX_PARTS,
             next_canon_at: r.next_canon_at,
             score: r.score,
+            comments: r.comment_count,
         })
         .collect())
 }

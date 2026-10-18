@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod comments;
 pub mod feed;
 pub mod me;
 pub mod notifications;
@@ -25,6 +26,7 @@ pub fn router() -> Router<AppState> {
         .nest("/places", places::router())
         .nest("/stories", stories::router())
         .nest("/snippets", snippets::router())
+        .nest("/comments", comments::router())
         .nest("/notifications", notifications::router())
         .nest("/users", users::router())
         .nest("/shop", shop::router())

@@ -129,6 +129,7 @@ diesel::table! {
         score -> Int4,
         created_at -> Timestamptz,
         edited_at -> Nullable<Timestamptz>,
+        comment_count -> Int4,
     }
 }
 
@@ -145,6 +146,7 @@ diesel::table! {
         score -> Int4,
         hot -> Float8,
         last_activity_at -> Timestamptz,
+        comment_count -> Int4,
     }
 }
 

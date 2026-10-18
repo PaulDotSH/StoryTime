@@ -20,6 +20,8 @@ pub enum Kind {
     StoryFinished = 2,
     PlaceTransferred = 3,
     BadgeEarned = 4,
+    /// A top-level comment on something you wrote.
+    SnippetComment = 5,
 }
 
 impl FromSql<SmallInt, Pg> for Kind {
@@ -30,6 +32,7 @@ impl FromSql<SmallInt, Pg> for Kind {
             2 => Kind::StoryFinished,
             3 => Kind::PlaceTransferred,
             4 => Kind::BadgeEarned,
+            5 => Kind::SnippetComment,
             other => return Err(format!("unknown notification kind {other}").into()),
         })
     }

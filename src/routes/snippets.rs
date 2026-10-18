@@ -1,6 +1,6 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{patch, put};
+use axum::routing::{get, patch, put};
 use axum::{Json, Router};
 use diesel::prelude::*;
 use diesel::sql_types::{Int8, Text, Uuid as SqlUuid};
@@ -19,6 +19,10 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/{id}", patch(edit).delete(remove))
         .route("/{id}/vote", put(vote).delete(unvote))
+        .route(
+            "/{id}/comments",
+            get(crate::routes::comments::list).post(crate::routes::comments::create),
+        )
 }
 
 /// What a snippet is, relative to its story right now.

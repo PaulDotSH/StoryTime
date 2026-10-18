@@ -151,6 +151,7 @@ pub struct Part {
     is_final: bool,
     created_at: DateTime<Utc>,
     edited_at: Option<DateTime<Utc>>,
+    comments: i32,
     /// The viewer's vote (1 / -1); `null` when they haven't voted or aren't signed in.
     my_vote: Option<i16>,
 }
@@ -164,6 +165,7 @@ type PartRow = (
     bool,
     DateTime<Utc>,
     Option<DateTime<Utc>>,
+    i32,
 );
 
 async fn attach_votes(
@@ -186,7 +188,7 @@ async fn attach_votes(
     Ok(rows
         .into_iter()
         .map(
-            |(id, author, body, depth, score, is_final, created_at, edited_at)| Part {
+            |(id, author, body, depth, score, is_final, created_at, edited_at, comments)| Part {
                 my_vote: mine.get(&id).copied(),
                 id,
                 author,
@@ -196,6 +198,7 @@ async fn attach_votes(
                 is_final,
                 created_at,
                 edited_at,
+                comments,
             },
         )
         .collect())
@@ -210,6 +213,8 @@ pub struct StoryView {
     status: Status,
     created_at: Option<DateTime<Utc>>,
     score: i32,
+    /// Comments across all parts of the story.
+    comments: i32,
     tags: Vec<String>,
     /// Canon parts in reading order.
     canon: Vec<Part>,
@@ -233,6 +238,7 @@ macro_rules! part_columns {
             snippets::is_final,
             snippets::created_at,
             snippets::edited_at,
+            snippets::comment_count,
         )
     };
 }
@@ -243,7 +249,7 @@ async fn show(
     viewer: Option<AuthUser>,
 ) -> AppResult<Json<StoryView>> {
     let mut conn = state.db.get().await?;
-    let (title, place, author, status, canon_depth, canon_tip, next_canon_at, score) =
+    let (title, place, author, status, canon_depth, canon_tip, next_canon_at, score, comments) =
         stories::table
             .inner_join(places::table)
             .inner_join(users::table)
@@ -258,6 +264,7 @@ async fn show(
                 stories::canon_tip,
                 stories::next_canon_at,
                 stories::score,
+                stories::comment_count,
             ))
             .first::<(
                 String,
@@ -267,6 +274,7 @@ async fn show(
                 i16,
                 Option<Uuid>,
                 Option<DateTime<Utc>>,
+                i32,
                 i32,
             )>(&mut conn)
             .await?;
@@ -310,6 +318,7 @@ async fn show(
         status,
         created_at: rules::created_at(id),
         score,
+        comments,
         tags,
         canon,
         max_parts: MAX_PARTS,

@@ -433,6 +433,16 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - **Diesel gotcha:** diesel sends every value as a bind parameter, so a partial-index predicate like `status = $1` stops matching in generic plans. The same feed query went from 0.36 ms to 25 ms (parallel seq scan). Partial-index predicates therefore live in `src/stories.rs` as SQL literals (`listed()`, `open()`, …).
   - Round length is configurable (`ROUND_MINUTES`) for demos.
 
+- **Phase 3, done (2026-10-18).**
+  - Comments on any visible part, loaded one level at a time (`?parent=`) with reply counts.
+  - Ordering is best-first with a `(score, id)` cursor.
+  - Edit is author-only. Delete is a soft delete that keeps the thread shape; authors or moderators with `REMOVE_CONTENT` can do it.
+  - Comment votes feed into karma.
+  - Notifications: `snippet_comment` for the part's author, `comment_reply` for the parent comment's author (never yourself), plus the Phase 2 `snippet_canon` and `story_finished`.
+  - Denormalized `comment_count` on snippets and stories, kept by a trigger, so cards show counts without a COUNT query.
+  - Unread counts and retention were already in place (Phases 1–2).
+  - 18 integration tests.
+
 Phases 0→1→2 are sequential (phase 0 now includes the schema, because the ORM switch would otherwise mean porting to the old schema and then again to the new one). After phase 2, phases 3, 4 and 5 are independent of one another, and phase 6 can start against the phase-2 API.
 
 ## 6. Decisions (settled 2026-10-18)
