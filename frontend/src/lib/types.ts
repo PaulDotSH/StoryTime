@@ -113,7 +113,9 @@ export type NotificationKind =
 	| 'post_rejected'
 	| 'content_removed'
 	| 'moderator_added'
-	| 'place_banned';
+	| 'place_banned'
+	| 'plot_points_bought'
+	| 'refund_flagged';
 
 export interface Notification {
 	id: number;
@@ -134,6 +136,25 @@ export interface Badge {
 export interface ShopBadge extends Badge {
 	price: number | null;
 	shop_description: string;
+}
+
+export interface PlotPointPack {
+	id: string;
+	points: number;
+	/** In the currency's minor unit (cents). */
+	price: number;
+}
+
+export interface PlotPointPacks {
+	enabled: boolean;
+	currency: string;
+	packs: PlotPointPack[];
+}
+
+export interface CheckoutStatus {
+	credited: boolean;
+	points: number | null;
+	plot_points: number;
 }
 
 export interface Profile {

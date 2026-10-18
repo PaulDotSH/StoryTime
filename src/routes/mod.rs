@@ -7,6 +7,7 @@ pub mod me;
 pub mod moderation;
 pub mod notifications;
 pub mod places;
+pub mod plot_points;
 pub mod shop;
 pub mod snippets;
 pub mod stories;
@@ -43,7 +44,11 @@ pub fn router(config: &crate::config::Config) -> Router<AppState> {
         .nest("/admin", admin::router())
         .nest("/notifications", notifications::router())
         .nest("/users", users::router())
-        .nest("/shop", shop::router())
+        .nest(
+            "/shop",
+            shop::router().nest("/plot-points", plot_points::router()),
+        )
+        .nest("/stripe", plot_points::webhook_router())
 }
 
 /// Liveness + database reachability.

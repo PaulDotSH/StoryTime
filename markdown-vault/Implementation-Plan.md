@@ -474,7 +474,16 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - Load test on 200k stories: 7.8k req/s on the hot feed (p99 10 ms), 13k on the story view, 33k on cached `/me`. A worst-case single-snippet vote storm stayed consistent at 8k writes/s. EXPLAIN of every remaining hot query showed index scans under 1 ms, so nothing needed fixing.
   - 30 integration tests.
 
-#### Stripe PlotPoints purchases (next, needs Stripe test keys)
+#### Stripe PlotPoints purchases (built 2026-10-18; end-to-end run against Stripe test mode still pending)
+
+What was built (design notes below still hold):
+- `GET /shop/plot-points/packs`, `POST /shop/plot-points/checkout {pack}`, `GET /shop/plot-points/sessions/{id}` (the success page polls it), `POST /stripe/webhook`. Packs come from `PP_PACKS=id:points:cents,...`; purchases are off unless `STRIPE_SECRET_KEY` is set.
+- Migration `000006_stripe`: the partial unique index, plus a `stripe_purchases` table. `charge.refunded` only names the PaymentIntent, so the table maps it back to the user and points. It also tracks `refunded_points` (partial refunds debit in proportion; `amount_refunded` is cumulative, so redeliveries debit nothing) and `flagged_points`.
+- When the balance can't cover a refund, nothing is debited. The amount goes into `flagged_points` and every admin gets a `refund_flagged` notification; they settle it with the existing PlotPoints adjustment.
+- Also handles `checkout.session.async_payment_succeeded` (delayed payment methods complete unpaid first). The buyer gets a `plot_points_bought` notification.
+- Frontend: a "Buy PlotPoints" section on /shop, plus `/shop/plot-points/success` and `/shop/plot-points/cancel`.
+- `tests/stripe.rs`: signature checks (missing, wrong secret, stale, tampered body), concurrent and repeated delivery, partial/full/over-spent refunds, checkout against a fake Stripe API, and the no-keys mode.
+
 
 1. `POST /shop/plot-points/checkout {pack}` creates a Stripe Checkout Session server-side. Packs and prices live in config; `client_reference_id` carries the user id. It returns the session URL.
 2. `POST /stripe/webhook` verifies `Stripe-Signature`: HMAC-SHA256 with the webhook secret, a 5-minute timestamp tolerance, and a constant-time compare. On `checkout.session.completed` with `payment_status = paid`, it credits the user in one transaction.

@@ -72,6 +72,13 @@
 					text: `You've been banned from ${s(d.place)}${d.until ? ` until ${new Date(s(d.until)).toLocaleDateString()}` : ''}${d.reason ? `: ${s(d.reason)}` : '.'}`,
 					href: `/p/${s(d.place)}`
 				};
+			case 'plot_points_bought':
+				return { text: `${Number(d.points).toLocaleString()} PlotPoints were added to your balance.`, href: '/shop' };
+			case 'refund_flagged':
+				return {
+					text: `A refund for ${s(d.username)} covered ${Number(d.points).toLocaleString()} PlotPoints they had already spent. Their balance was left as it is.`,
+					href: `/u/${s(d.username)}`
+				};
 		}
 	}
 </script>

@@ -158,6 +158,19 @@ diesel::table! {
 }
 
 diesel::table! {
+    stripe_purchases (session_id) {
+        session_id -> Text,
+        payment_intent -> Nullable<Text>,
+        user_id -> Int8,
+        points -> Int4,
+        amount -> Int4,
+        refunded_points -> Int4,
+        flagged_points -> Int4,
+        created_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
     tags (id) {
         id -> Int4,
         place_id -> Int8,
@@ -209,6 +222,7 @@ diesel::joinable!(stories -> places (place_id));
 diesel::joinable!(stories -> users (author_id));
 diesel::joinable!(story_tags -> stories (story_id));
 diesel::joinable!(story_tags -> tags (tag_id));
+diesel::joinable!(stripe_purchases -> users (user_id));
 diesel::joinable!(tags -> places (place_id));
 diesel::joinable!(user_badges -> badges (badge_id));
 diesel::joinable!(user_badges -> users (user_id));
@@ -228,6 +242,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     snippets,
     stories,
     story_tags,
+    stripe_purchases,
     tags,
     user_badges,
     users,

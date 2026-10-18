@@ -8,6 +8,7 @@ pub mod places;
 pub mod ratelimit;
 pub mod routes;
 pub mod stories;
+pub mod stripe;
 pub mod worker;
 
 use std::sync::Arc;

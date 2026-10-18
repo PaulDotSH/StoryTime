@@ -9,10 +9,13 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use diesel_async::{AsyncConnection, AsyncPgConnection, SimpleAsyncConnection};
 use http_body_util::BodyExt;
 use serde_json::Value;
-use storytime_backend::config::Config;
+use storytime_backend::config::{Config, StripeConfig};
 use storytime_backend::mail::Mailer;
 use storytime_backend::{AppState, app, db};
 use tower::ServiceExt;
+
+/// The webhook signing secret every test app is configured with.
+pub const WEBHOOK_SECRET: &str = "whsec_test_harness";
 
 pub struct TestApp {
     pub router: Router,
@@ -52,6 +55,15 @@ impl TestApp {
             trust_proxy: false,
             statement_timeout_ms: 5000,
             slow_query_ms: 100,
+            stripe: Some(StripeConfig {
+                secret_key: "sk_test_harness".into(),
+                webhook_secret: WEBHOOK_SECRET.into(),
+                // Nothing listens here; tests that call the Stripe API start a fake one.
+                api_base: "http://127.0.0.1:9".into(),
+                currency: "usd".into(),
+                packs: storytime_backend::config::parse_packs("handful:500:499,stack:1200:999")
+                    .unwrap(),
+            }),
         };
         adjust(&mut config);
         db::migrate(&config.database_url).await.unwrap();

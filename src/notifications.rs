@@ -28,6 +28,9 @@ pub enum Kind {
     ContentRemoved = 8,
     ModeratorAdded = 9,
     PlaceBanned = 10,
+    PlotPointsBought = 11,
+    /// To admins: a refund covered points the user had already spent.
+    RefundFlagged = 12,
 }
 
 impl FromSql<SmallInt, Pg> for Kind {
@@ -44,6 +47,8 @@ impl FromSql<SmallInt, Pg> for Kind {
             8 => Kind::ContentRemoved,
             9 => Kind::ModeratorAdded,
             10 => Kind::PlaceBanned,
+            11 => Kind::PlotPointsBought,
+            12 => Kind::RefundFlagged,
             other => return Err(format!("unknown notification kind {other}").into()),
         })
     }
