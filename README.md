@@ -1,27 +1,39 @@
 # StoryTime
 
-## 1. Installation
+A collaborative, reddit-like story-writing platform. Someone opens a story in a place, and others write competing continuations. Every 24 hours the top-voted continuation becomes canon and the next round starts from it.
 
-### 0. Tools
-1. Any ide or text editor, vs-code or RustRover is recommended.
-2. Dbeaver for db work
+The plan, the database design and the open work live in [markdown-vault/Implementation-Plan.md](markdown-vault/Implementation-Plan.md). The frontend direction is in [design/mockup.html](design/mockup.html).
 
-### 1.1 Frontend
-1. Install npm
-2. Run `npm install` in the `frontend` folder
-3. Run `npm run dev` in the `frontend` folder
+## Backend
 
-### 1.2 Backend
-1. Install rust (make sure cargo and rustc are installed)
-2. Make sure your .env is configured, since the password is very long and contains unusual characters, you can use `export $(cat .env | grep DATABASE_URL)`
-3. Run `cargo run` or `cargo run --release` in the main folder
+Rust, axum 0.8, diesel + diesel-async, PostgreSQL 18.
 
-## 2. FAQ
+1. Install PostgreSQL 18 natively and create a role with `CREATEDB` plus a database it owns:
+   ```
+   CREATE ROLE storytime LOGIN PASSWORD '...' CREATEDB;
+   CREATE DATABASE storytime_dev OWNER storytime;
+   ```
+2. `cp .env.example .env`, then set `DATABASE_URL`. Leave `SMTP_HOST` empty to have emails, including confirmation links, written to the log instead of sent.
+3. `cargo run`. Migrations in `migrations/` are applied on startup.
 
-## TODOs:
-- Set up the vps and think of a way to make our workflow headache-free
-- Install openproject and setup everything needed
-- DB Design
-- Make the base of the project (auth, accounts, posting stories, voting, profile endpoint, etc)
-- QOL features
-- Revenue related stuff
+`docker-compose.yml` (Postgres 18 + Mailpit) is optional, for machines that have Docker. Nothing depends on it.
+
+The server listens on `BIND_ADDR` (default `127.0.0.1:5431`).
+
+### Schema changes
+
+Add a migration with the [diesel CLI](https://diesel.rs/guides/getting-started) (`cargo install diesel_cli --no-default-features --features postgres`). Then regenerate the typed schema:
+
+```
+diesel migration generate <name>
+diesel migration run
+diesel print-schema > src/db/schema.rs
+```
+
+### Tests
+
+`cargo test` needs `DATABASE_URL` to point at a role with `CREATEDB`. Each test creates and drops its own database.
+
+## Frontend
+
+The current `frontend/` is the old SvelteKit 1 shell. It will be replaced by a new SvelteKit 2 / Svelte 5 app in phase 6 of the plan.

@@ -1,0 +1,154 @@
+//! Test harness: every test gets its own freshly migrated database, dropped at the end.
+//! Needs DATABASE_URL (from the environment or .env) for a role with CREATEDB.
+
+#![allow(dead_code)]
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+use diesel_async::{AsyncConnection, AsyncPgConnection, SimpleAsyncConnection};
+use http_body_util::BodyExt;
+use serde_json::Value;
+use storytime_backend::config::Config;
+use storytime_backend::mail::Mailer;
+use storytime_backend::{AppState, app, db};
+use tower::ServiceExt;
+
+pub struct TestApp {
+    pub router: Router,
+    pub state: AppState,
+    admin_url: String,
+    db_name: String,
+}
+
+impl TestApp {
+    pub async fn new() -> Self {
+        dotenvy::dotenv().ok();
+        let admin_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set for tests");
+        let db_name = format!("st_test_{}", uuid::Uuid::now_v7().simple());
+        let mut admin = AsyncPgConnection::establish(&admin_url).await.unwrap();
+        admin
+            .batch_execute(&format!("CREATE DATABASE {db_name}"))
+            .await
+            .unwrap();
+
+        let (base, _) = admin_url.rsplit_once('/').unwrap();
+        let config = Config {
+            database_url: format!("{base}/{db_name}"),
+            pool_size: 4,
+            bind_addr: "127.0.0.1:0".parse().unwrap(),
+            public_origin: "http://localhost:5173".into(),
+            cookie_secure: false,
+            smtp: None,
+            mail_from: "StoryTime <test@storytime.local>".into(),
+        };
+        let pool = db::pool(&config.database_url, config.pool_size).unwrap();
+        db::migrate(&pool).await.unwrap();
+        let state = AppState {
+            db: pool,
+            mailer: Mailer::new(&config).unwrap(),
+            config: Arc::new(config),
+        };
+        Self { router: app(state.clone()), state, admin_url, db_name }
+    }
+
+    /// Drops the test database. Call at the end of each test.
+    pub async fn cleanup(self) {
+        drop(self.router);
+        self.state.db.close();
+        drop(self.state);
+        let mut admin = AsyncPgConnection::establish(&self.admin_url).await.unwrap();
+        admin
+            .batch_execute(&format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", self.db_name))
+            .await
+            .unwrap();
+    }
+
+    pub async fn sql(&self, statements: &str) {
+        let mut conn = self.state.db.get().await.unwrap();
+        conn.batch_execute(statements).await.unwrap();
+    }
+
+    pub async fn call(&self, req: TestRequest) -> TestResponse {
+        let mut builder = Request::builder().method(req.method).uri(req.uri);
+        for (k, v) in req.headers {
+            builder = builder.header(k, v);
+        }
+        let body = match req.json {
+            Some(json) => {
+                builder = builder.header(header::CONTENT_TYPE, "application/json");
+                Body::from(json.to_string())
+            }
+            None => Body::empty(),
+        };
+        let res = self.router.clone().oneshot(builder.body(body).unwrap()).await.unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        TestResponse { status, headers, json }
+    }
+
+    /// Registers a user and returns the session cookie (`st_session=...`).
+    pub async fn register(&self, username: &str) -> String {
+        let res = self
+            .call(TestRequest::post("/auth/register").json(serde_json::json!({
+                "username": username,
+                "email": format!("{username}@example.com"),
+                "password": "correct horse battery",
+            })))
+            .await;
+        assert_eq!(res.status, StatusCode::CREATED, "{:?}", res.json);
+        res.session_cookie().expect("register sets a session cookie")
+    }
+}
+
+pub struct TestRequest {
+    method: Method,
+    uri: String,
+    headers: Vec<(String, String)>,
+    json: Option<Value>,
+}
+
+impl TestRequest {
+    pub fn get(uri: &str) -> Self {
+        Self { method: Method::GET, uri: uri.into(), headers: vec![], json: None }
+    }
+    pub fn post(uri: &str) -> Self {
+        Self { method: Method::POST, uri: uri.into(), headers: vec![], json: None }
+    }
+    pub fn json(mut self, json: Value) -> Self {
+        self.json = Some(json);
+        self
+    }
+    pub fn header(mut self, k: &str, v: &str) -> Self {
+        self.headers.push((k.into(), v.into()));
+        self
+    }
+    pub fn cookie(self, cookie: &str) -> Self {
+        self.header("cookie", cookie)
+    }
+}
+
+pub struct TestResponse {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub json: Value,
+}
+
+impl TestResponse {
+    pub fn set_cookie(&self) -> Option<String> {
+        self.headers
+            .get(header::SET_COOKIE)
+            .map(|v| v.to_str().unwrap().to_owned())
+    }
+
+    /// `st_session=<token>` from Set-Cookie, ready to send back in a Cookie header.
+    pub fn session_cookie(&self) -> Option<String> {
+        self.set_cookie()
+            .and_then(|c| c.split(';').next().map(str::to_owned))
+            .filter(|c| c.starts_with("st_session=") && c.len() > "st_session=".len())
+    }
+}

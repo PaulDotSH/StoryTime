@@ -1,27 +1,30 @@
 [package]
 name = "storytime-backend"
-version = "0.1.0"
-edition = "2021"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+version = "0.2.0"
+edition = "2024"
 
 [dependencies]
-anyhow = "1.0.75"
-argon2 = "0.5.2"
-axum = { version = "0.7.1", features = ["macros", "http2"] }
-chrono = { version = "0.4.31", features = ["serde"] }
+argon2 = "0.6.0"
+axum = { version = "0.8.9", features = ["macros", "http2"] }
+axum-extra = { version = "0.12.6", features = ["cookie", "typed-header"] }
+base64 = "0.23.1"
+chrono = { version = "0.4.45", features = ["serde"] }
+diesel = { version = "2.3.14", default-features = false, features = ["postgres_backend", "uuid", "chrono", "serde_json"] }
+diesel-async = { version = "0.9.2", features = ["postgres", "deadpool", "async-connection-wrapper", "migrations"] }
+diesel_migrations = { version = "2.3.2", default-features = false }
 dotenvy = "0.15.7"
-rand = "0.8.5"
-serde = { version = "1.0.193", features = ["derive"] }
-serde_json = "1.0.108"
-sqlx = { version = "0.7.3", features = ["sqlx-postgres", "runtime-tokio", "uuid", "time", "postgres", "chrono"] }
-tokio = { version = "1.34.0", features = ["full"] }
-tower-http = { version = "0.5.0", features = ["uuid", "cors", "tokio", "fs"] }
-uuid = { version = "1.6.1", features = ["zerocopy", "v4", "serde"] }
-axum-macros = "0.4.0"
-lazy_static = { version = "1.4.0", features = [] }
-tokio-rustls = "0.25.0"
-lettre = { version = "0.11.2", features = ["tokio1-rustls-tls", "tokio1-native-tls"] }
+lettre = { version = "0.11.23", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls-tls", "hostname"] }
+rand = "0.10.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+thiserror = "2.0.21"
+time = "0.3.55"
+tokio = { version = "1.53.3", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["trace", "cors", "limit", "timeout", "compression-gzip", "fs", "request-id", "util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = { version = "1.28.0", features = ["v7", "serde"] }
 
 [profile.release]
 strip = true
@@ -30,8 +33,9 @@ strip = true
 inherits = "release"
 lto = true
 opt-level = 3
-codegen-units = 2
+codegen-units = 1
 strip = true
-overflow-checks = false
 
-# TODO: https://doc.rust-lang.org/rustc/profile-guided-optimization.html
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }

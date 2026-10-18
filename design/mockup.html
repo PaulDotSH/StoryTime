@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StoryTime mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #F3F5F1;
+  --leaf: #FFFFFF;
+  --ink: #1D2433;
+  --graphite: #5B6475;
+  --faint: #8A92A0;
+  --rule: #DCE0D8;
+  --ribbon: #A4243B;
+  --ribbon-wash: #F6E7EA;
+  --fountain: #2F5DA8;
+  --fountain-wash: #E8EEF8;
+  --serif: "Literata", Georgia, serif;
+  --sans: "Schibsted Grotesk", system-ui, sans-serif;
+  --r-panel: 10px;
+  --r-control: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #141821; --leaf: #1C212C; --ink: #E7E9EE; --graphite: #A3AAB8; --faint: #7A8292;
+    --rule: #2C3240; --ribbon: #E2687D; --ribbon-wash: #3A2129; --fountain: #86A9EA; --fountain-wash: #1F2A40;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #141821; --leaf: #1C212C; --ink: #E7E9EE; --graphite: #A3AAB8; --faint: #7A8292;
+  --rule: #2C3240; --ribbon: #E2687D; --ribbon-wash: #3A2129; --fountain: #86A9EA; --fountain-wash: #1F2A40;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.5 var(--sans); font-feature-settings: "tnum" 0;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--fountain); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+}
+.topbar-inner {
+  max-width: 1240px; margin: 0 auto; padding: 10px 16px;
+  display: flex; align-items: center; gap: 16px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
+.brand-mark { width: 22px; height: 26px; }
+.search {
+  flex: 1; max-width: 460px; height: 38px; border: 1px solid var(--rule); border-radius: 999px;
+  background: var(--leaf); display: flex; align-items: center; padding: 0 14px; color: var(--faint); gap: 8px;
+}
+.search input { border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); width: 100%; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.icon-btn {
+  width: 38px; height: 38px; border-radius: 999px; border: 1px solid transparent; background: transparent;
+  display: grid; place-items: center; position: relative; color: var(--graphite);
+}
+.icon-btn:hover { background: var(--leaf); border-color: var(--rule); }
+.dot { position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--ribbon); border: 2px solid var(--paper); }
+.btn {
+  height: 36px; padding: 0 14px; border-radius: var(--r-control); border: 1px solid var(--rule);
+  background: var(--leaf); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+.btn-primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #2F5DA8, #6B87C9); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+
+/* ---------- layout ---------- */
+.shell {
+  max-width: 1240px; margin: 0 auto; padding: 20px 16px 64px;
+  display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: 24px;
+}
+.nav { position: sticky; top: 78px; align-self: start; }
+.nav h3, .side h3 { font-size: 13px; font-weight: 600; color: var(--faint); margin: 18px 10px 6px; }
+.nav h3:first-child { margin-top: 0; }
+.nav a {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-control);
+  color: var(--graphite); font-weight: 500;
+}
+.nav a:hover { background: var(--leaf); color: var(--ink); }
+.nav a.on { background: var(--leaf); color: var(--ink); box-shadow: inset 3px 0 0 var(--ribbon); }
+.place-glyph { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-family: var(--serif); font-size: 13px; font-weight: 600; color: #fff; flex: none; }
+
+/* ---------- feed ---------- */
+.place-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
+.place-head .place-glyph { width: 56px; height: 56px; border-radius: 14px; font-size: 28px; }
+.place-head h1 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 30px; line-height: 1.1; letter-spacing: -0.015em; }
+.place-head p { margin: 4px 0 0; color: var(--graphite); }
+.place-head .btn { margin-left: auto; }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
+.tab { white-space: nowrap; padding: 8px 12px; border: 0; background: none; color: var(--graphite); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab.on { color: var(--ink); border-color: var(--ink); }
+.tabs .spacer { flex: 1; }
+.tag-filter { align-self: center; font-size: 13px; color: var(--graphite); }
+
+.panel { background: var(--leaf); border: 1px solid var(--rule); border-radius: var(--r-panel); }
+.feed { padding: 0; margin: 0; list-style: none; }
+.feed li + li { border-top: 1px solid var(--rule); }
+.post { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 16px 18px 16px 10px; }
+.post:hover { background: color-mix(in srgb, var(--paper) 45%, var(--leaf)); }
+
+.votes { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 2px; }
+.vote { width: 30px; height: 26px; border: 0; background: none; border-radius: 6px; color: var(--faint); display: grid; place-items: center; }
+.vote:hover { background: var(--paper); color: var(--ink); }
+.vote.up.on { color: var(--ribbon); }
+.vote.down.on { color: var(--fountain); }
+.score { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.score.on { color: var(--ribbon); }
+
+.post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--graphite); }
+.post-meta .where { color: var(--ink); font-weight: 600; }
+.post h2 { margin: 4px 0 6px; font-family: var(--serif); font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.post h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.excerpt { margin: 0 0 12px; font-family: var(--serif); color: var(--graphite); font-size: 15.5px; line-height: 1.6; max-width: 68ch;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.post-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 13px; color: var(--graphite); }
+.post-foot .act { display: inline-flex; align-items: center; gap: 6px; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--rule); font-size: 12px; color: var(--graphite); }
+
+/* the page ticks: one tick per possible part (max 9) */
+.pages { display: inline-flex; align-items: center; gap: 3px; }
+.pg { width: 9px; height: 13px; border-radius: 2px; background: var(--rule); }
+.pg.canon { background: var(--ribbon); }
+.pg.open { background: none; border: 2px solid var(--fountain); border-radius: 50%; width: 12px; height: 12px; margin: 0 1px; }
+.pages-label { margin-left: 6px; }
+.status-round { color: var(--fountain); font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-done { color: var(--ribbon); font-weight: 600; }
+
+/* ---------- sidebar ---------- */
+.side { display: flex; flex-direction: column; gap: 16px; align-self: start; position: sticky; top: 78px; }
+.side .panel { padding: 16px; }
+.side h3 { margin: 0 0 8px; }
+.side p { margin: 0 0 10px; color: var(--graphite); font-size: 14px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.facts b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 12.5px; color: var(--graphite); }
+.rules { margin: 0; padding-left: 18px; color: var(--graphite); font-size: 14px; }
+.rules li { margin: 4px 0; }
+.closing { list-style: none; margin: 0; padding: 0; }
+.closing li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 14px; }
+.closing li + li { border-top: 1px solid var(--rule); }
+.closing a { font-family: var(--serif); }
+.closing span { color: var(--fountain); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- story view ---------- */
+.story-head h1 { margin: 6px 0 8px; font-family: var(--serif); font-size: 36px; line-height: 1.12; font-weight: 600; letter-spacing: -0.02em; max-width: 22ch; }
+.story-head .post-meta { font-size: 14px; }
+.story { margin-top: 24px; position: relative; }
+
+/* the spine */
+.spine { position: relative; padding-left: 44px; }
+.spine::before { content: ""; position: absolute; left: 15px; top: 10px; bottom: 0; width: 2px; background: var(--ribbon); border-radius: 2px; }
+.part { position: relative; padding-bottom: 26px; }
+.part-node {
+  position: absolute; left: -44px; top: 2px; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--leaf); border: 2px solid var(--ribbon); color: var(--ribbon);
+  display: grid; place-items: center; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.part-by { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--graphite); margin: 6px 0 6px; }
+.part-by b { color: var(--ink); font-weight: 600; }
+.part-body { font-family: var(--serif); font-size: 18px; line-height: 1.72; max-width: 64ch; margin: 0; }
+.part-body p { margin: 0 0 0.9em; }
+.part-body p:last-child { margin-bottom: 0; }
+.part-tools { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; color: var(--graphite); }
+.part-tools button { border: 0; background: none; padding: 0; color: inherit; display: inline-flex; gap: 6px; align-items: center; }
+.part-tools button:hover { color: var(--ink); }
+
+/* the round at the tip */
+.round { position: relative; padding-left: 44px; }
+.round::before { /* dashed continuation of the spine */
+  content: ""; position: absolute; left: 15px; top: -6px; height: 38px; width: 2px;
+  background: repeating-linear-gradient(var(--fountain) 0 5px, transparent 5px 10px);
+}
+.round-clock { position: absolute; left: -2px; top: 26px; width: 36px; height: 36px; }
+.round-clock circle { fill: none; stroke-width: 3; }
+.round-clock .track { stroke: var(--rule); }
+.round-clock .left { stroke: var(--fountain); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.round-head { padding-top: 28px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.round-head h2 { margin: 0; font-family: var(--serif); font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.round-head .left-time { color: var(--fountain); font-weight: 600; font-variant-numeric: tabular-nums; }
+.round-head p { flex-basis: 100%; margin: 2px 0 0; color: var(--graphite); font-size: 14px; }
+
+.candidates { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cand {
+  position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px;
+  padding: 14px 16px 14px 8px; background: var(--leaf); border: 1px solid var(--rule); border-radius: var(--r-panel);
+}
+.cand::before { /* branch from the spine */
+  content: ""; position: absolute; left: -30px; top: 28px; width: 30px; height: 2px; background: var(--rule);
+}
+.cand.leading { border-color: color-mix(in srgb, var(--fountain) 55%, var(--rule)); box-shadow: 0 0 0 3px var(--fountain-wash); }
+.cand.leading::before { background: var(--fountain); }
+.lead-note { font-size: 12.5px; font-weight: 600; color: var(--fountain); }
+.ending-note { font-size: 12.5px; font-weight: 600; color: var(--ribbon); }
+.cand .part-body { font-size: 16.5px; line-height: 1.65; }
+.cand .part-by { margin-top: 0; }
+.more { margin: 10px 0 0; border: 0; background: none; color: var(--fountain); font-weight: 600; padding: 4px 0; }
+
+.composer { margin-top: 18px; padding: 14px; background: var(--leaf); border: 1px solid var(--rule); border-radius: var(--r-panel); }
+.composer textarea {
+  width: 100%; min-height: 104px; resize: vertical; border: 1px solid var(--rule); border-radius: var(--r-control);
+  padding: 12px; font: 16.5px/1.65 var(--serif); color: var(--ink); background: var(--paper);
+}
+.composer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 10px; font-size: 13.5px; color: var(--graphite); }
+.composer-row label { display: inline-flex; align-items: center; gap: 8px; }
+.composer-row .btn-primary { margin-left: auto; }
+.composer-row input[type=checkbox] { accent-color: var(--ribbon); width: 16px; height: 16px; }
+
+.comments-link { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--graphite); font-size: 14px; }
+
+/* view switcher for the mockup only */
+.mock-switch { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: 4px; padding: 4px; background: var(--ink); border-radius: 999px; }
+.mock-switch button { border: 0; background: none; color: var(--paper); padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+.mock-switch button.on { background: var(--paper); color: var(--ink); }
+[hidden] { display: none !important; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1080px) {
+  .shell { grid-template-columns: 200px minmax(0, 1fr); }
+  .side { display: none; }
+}
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); padding-top: 12px; }
+  .nav { display: none; }
+  .search { display: none; }
+  .place-head h1 { font-size: 24px; }
+  .place-head .place-glyph { width: 44px; height: 44px; font-size: 22px; }
+  .place-head .btn span, .topbar .btn-primary span, .tag-filter { display: none; }
+  .topbar .btn-primary { padding: 0 10px; }
+  .story-head h1 { font-size: 28px; }
+  .part-body { font-size: 17px; }
+  .spine, .round { padding-left: 34px; }
+  .spine::before, .round::before { left: 11px; }
+  .part-node { left: -34px; width: 24px; height: 24px; font-size: 11px; }
+  .round-clock { left: -4px; width: 30px; height: 30px; }
+  .cand::before { left: -22px; width: 22px; }
+  .post { padding-right: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cand.voted .score { animation: bump .25s ease-out; }
+  @keyframes bump { 50% { transform: scale(1.25); } }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#">
+      <svg class="brand-mark" viewBox="0 0 22 26" aria-hidden="true">
+        <path d="M3 2h13a3 3 0 0 1 3 3v19l-4.5-3L10 24V2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M10 2v22l-3-2-4 2V5a3 3 0 0 1 3-3" fill="#A4243B"/>
+      </svg>
+      StoryTime
+    </a>
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder="Search stories, places and writers">
+    </label>
+    <div class="topbar-actions">
+      <button class="btn btn-primary" aria-label="Start a story">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Start a story</span>
+      </button>
+      <button class="icon-btn" aria-label="Notifications, 3 unread">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        <span class="dot"></span>
+      </button>
+      <span class="avatar" aria-label="Your profile">MI</span>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="nav" aria-label="Places">
+    <h3>Reading</h3>
+    <a href="#">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11 12 4l9 7v9H3z"/></svg>
+      Home
+    </a>
+    <a href="#">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+      Closing soon
+    </a>
+    <a href="#">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      Finished stories
+    </a>
+    <h3>Your places</h3>
+    <a href="#" class="on"><span class="place-glyph" style="background:#4C6B3C">F</span>fantasy</a>
+    <a href="#"><span class="place-glyph" style="background:#2F5DA8">S</span>scifi</a>
+    <a href="#"><span class="place-glyph" style="background:#6A3E8E">H</span>horror</a>
+    <a href="#"><span class="place-glyph" style="background:#B07A12">M</span>mystery</a>
+    <a href="#"><span class="place-glyph" style="background:#A4243B">R</span>romance</a>
+    <h3>Writing</h3>
+    <a href="#">Your stories</a>
+    <a href="#">Your continuations</a>
+    <a href="#">Drafts</a>
+  </nav>
+
+  <!-- ================= FEED VIEW ================= -->
+  <main id="view-feed">
+    <div class="place-head">
+      <span class="place-glyph" style="background:#4C6B3C">F</span>
+      <div>
+        <h1>fantasy</h1>
+        <p>Dragons, curses, small villages with big secrets.</p>
+      </div>
+      <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Joined</span></button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" aria-selected="true">Hot</button>
+      <button class="tab" role="tab">New</button>
+      <button class="tab" role="tab">Closing soon</button>
+      <button class="tab" role="tab">Finished</button>
+      <span class="spacer"></span>
+      <span class="tag-filter">All tags</span>
+    </div>
+
+    <div class="panel">
+      <ul class="feed">
+        <li class="post">
+          <div class="votes">
+            <button class="vote up on" aria-label="Upvote" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+            <span class="score on">412</span>
+            <button class="vote down" aria-label="Downvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+          </div>
+          <div>
+            <div class="post-meta"><a class="where" href="#">fantasy</a><span>started by <a href="#">marisol</a></span><span>4 days ago</span></div>
+            <h2><a href="#" data-go="story">The lighthouse keeper who forgot the sea</a></h2>
+            <p class="excerpt">Every night Oren climbed the hundred and twelve steps, lit the lamp, and waited for ships that never came. On the fifth night of the drought, the lamp lit itself, and the light pointed inland.</p>
+            <div class="post-foot">
+              <span class="pages" aria-label="4 parts canon, round 5 open, up to 9 parts">
+                <i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg open"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i>
+                <span class="pages-label status-round">Round 5 closes in 3h 12m</span>
+              </span>
+              <span class="act">23 continuations</span>
+              <span class="act">88 comments</span>
+              <span class="tag">slow burn</span>
+            </div>
+          </div>
+        </li>
+
+        <li class="post">
+          <div class="votes">
+            <button class="vote up" aria-label="Upvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+            <span class="score">1.2k</span>
+            <button class="vote down" aria-label="Downvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+          </div>
+          <div>
+            <div class="post-meta"><a class="where" href="#">fantasy</a><span>started by <a href="#">quill_and_ash</a></span><span>2 weeks ago</span></div>
+            <h2><a href="#">A dragon applies for a library card</a></h2>
+            <p class="excerpt">The form asked for a permanent address. Vessendra considered the mountain, the cave, the three hundred years of hoard beneath her belly, and wrote: "Yes."</p>
+            <div class="post-foot">
+              <span class="pages" aria-label="Finished in 7 parts">
+                <i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i>
+                <span class="pages-label status-done">Finished in 7 parts</span>
+              </span>
+              <span class="act">214 comments</span>
+              <span class="tag">comedy</span>
+            </div>
+          </div>
+        </li>
+
+        <li class="post">
+          <div class="votes">
+            <button class="vote up" aria-label="Upvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+            <span class="score">57</span>
+            <button class="vote down" aria-label="Downvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+          </div>
+          <div>
+            <div class="post-meta"><a class="where" href="#">fantasy</a><span>started by <a href="#">tomas.v</a></span><span>9 hours ago</span></div>
+            <h2><a href="#">Salt for the river spirit</a></h2>
+            <p class="excerpt">Grandmother said never to cross the bridge without salt in your pocket. Ilka had forgotten, and the river had noticed.</p>
+            <div class="post-foot">
+              <span class="pages" aria-label="Opening is canon, round 2 open">
+                <i class="pg canon"></i><i class="pg open"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i>
+                <span class="pages-label status-round">Round 2 closes in 14h 51m</span>
+              </span>
+              <span class="act">6 continuations</span>
+              <span class="act">11 comments</span>
+              <span class="tag">folklore</span>
+            </div>
+          </div>
+        </li>
+
+        <li class="post">
+          <div class="votes">
+            <button class="vote up" aria-label="Upvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+            <span class="score">198</span>
+            <button class="vote down on" aria-label="Downvote" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+          </div>
+          <div>
+            <div class="post-meta"><a class="where" href="#">fantasy</a><span>started by <a href="#">bramble</a></span><span>6 days ago</span></div>
+            <h2><a href="#">The cartographer's last commission</a></h2>
+            <p class="excerpt">The duke wanted a map of a country that did not exist yet. He paid in advance, in a coin no one in the city could identify.</p>
+            <div class="post-foot">
+              <span class="pages" aria-label="6 parts canon, round 7 open">
+                <i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg open"></i><i class="pg"></i><i class="pg"></i>
+                <span class="pages-label status-round">Round 7 closes in 41m</span>
+              </span>
+              <span class="act">31 continuations</span>
+              <span class="act">140 comments</span>
+              <span class="tag">intrigue</span>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </main>
+
+  <!-- ================= STORY VIEW ================= -->
+  <main id="view-story" hidden>
+    <div class="story-head">
+      <div class="post-meta"><a class="where" href="#">fantasy</a><span>started by <a href="#">marisol</a></span><span>4 days ago</span><span class="tag">slow burn</span></div>
+      <h1>The lighthouse keeper who forgot the sea</h1>
+      <div class="post-meta">
+        <span class="pages" aria-label="4 parts canon, round 5 open, up to 9 parts">
+          <i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg canon"></i><i class="pg open"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i><i class="pg"></i>
+        </span>
+        <span>4 of up to 9 parts written</span>
+        <span>Story score 412</span>
+      </div>
+    </div>
+
+    <div class="story">
+      <div class="spine">
+        <article class="part">
+          <span class="part-node">1</span>
+          <div class="part-by"><b>marisol</b><span>opening</span><span>+138</span></div>
+          <div class="part-body"><p>Every night Oren climbed the hundred and twelve steps, lit the lamp, and waited for ships that never came. The sea had gone out one spring and simply not returned; where the water had been there were now salt flats, white and cracked like an old plate.</p><p>On the fifth night of the drought, the lamp lit itself, and the light pointed inland.</p></div>
+        </article>
+        <article class="part">
+          <span class="part-node">2</span>
+          <div class="part-by"><b>quill_and_ash</b><span>won round 2 with 96 votes</span></div>
+          <div class="part-body"><p>He followed it the next morning with a lantern he did not need, because walking toward a light in daylight felt foolish without one. The beam ran over the dunes and across the old coast road, steady as a pointing finger, and stopped at the door of the Merrow sisters' bakery.</p></div>
+        </article>
+        <article class="part">
+          <span class="part-node">3</span>
+          <div class="part-by"><b>tomas.v</b><span>won round 3 with 71 votes</span></div>
+          <div class="part-body"><p>The younger sister, Pell, opened before he knocked. "It came here last night as well," she said, flour to the elbow. "Through the window, straight into the oven. The bread came out tasting of brine."</p></div>
+        </article>
+        <article class="part">
+          <span class="part-node">4</span>
+          <div class="part-by"><b>bramble</b><span>won round 4 with 107 votes</span></div>
+          <div class="part-body"><p>Behind her, every loaf on the cooling racks had split along the top in the same shape: a curving line with a hook at the end. Oren knew it at once. It was the outline of the bay, the way it had looked on the charts before the water left.</p></div>
+          <div class="part-tools"><button>34 comments</button><button>Share</button></div>
+        </article>
+      </div>
+
+      <section class="round" aria-labelledby="round-title">
+        <svg class="round-clock" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="track" cx="18" cy="18" r="15"/>
+          <circle class="left" cx="18" cy="18" r="15" stroke-dasharray="94.25" stroke-dashoffset="81.7"/>
+        </svg>
+        <div class="round-head">
+          <h2 id="round-title">What happens next?</h2>
+          <span class="left-time">Round 5 closes in 3h 12m</span>
+          <p>The continuation with the most votes when the round closes becomes part 5. Vote for as many as you like.</p>
+        </div>
+
+        <ol class="candidates">
+          <li class="cand leading">
+            <div class="votes">
+              <button class="vote up on" aria-label="Upvote" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+              <span class="score on">64</span>
+              <button class="vote down" aria-label="Downvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+            </div>
+            <div>
+              <div class="part-by"><b>linnea</b><span>2 hours ago</span><span class="lead-note">Leading</span></div>
+              <div class="part-body"><p>"The sea isn't gone," Pell said quietly, turning a loaf over in her hands. "It's hiding. And I think it wants you to find where."</p></div>
+            </div>
+          </li>
+          <li class="cand">
+            <div class="votes">
+              <button class="vote up" aria-label="Upvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+              <span class="score">58</span>
+              <button class="vote down" aria-label="Downvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+            </div>
+            <div>
+              <div class="part-by"><b>oakmoss</b><span>5 hours ago</span><span>edited</span></div>
+              <div class="part-body"><p>Oren took the nearest loaf without paying and walked back to the lighthouse, where he unrolled the oldest chart he owned and laid the bread across it. The crust matched the coastline exactly, except for one small inlet the map had never shown.</p></div>
+            </div>
+          </li>
+          <li class="cand">
+            <div class="votes">
+              <button class="vote up" aria-label="Upvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 4 15h16z"/></svg></button>
+              <span class="score">21</span>
+              <button class="vote down" aria-label="Downvote"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 19 4 9h16z"/></svg></button>
+            </div>
+            <div>
+              <div class="part-by"><b>harrow</b><span>40 minutes ago</span><span class="ending-note">Proposed ending</span></div>
+              <div class="part-body"><p>That night the lamp did not light at all. In the morning the tide was back, lapping at the foot of the steps as if it had never left, and the bakery was gone.</p></div>
+            </div>
+          </li>
+        </ol>
+        <button class="more">Show 20 more continuations</button>
+
+        <form class="composer" onsubmit="return false">
+          <label for="cont" class="part-by"><b>Write part 5</b><span>You can post one continuation per round.</span></label>
+          <textarea id="cont" placeholder="Continue from where part 4 leaves off…"></textarea>
+          <div class="composer-row">
+            <label><input type="checkbox"> This is the ending</label>
+            <span>0 / 10,000 characters</span>
+            <button class="btn btn-primary" type="submit">Post continuation</button>
+          </div>
+        </form>
+
+        <div class="comments-link">88 comments on this story. <a href="#" style="color:var(--fountain);font-weight:600">Read the discussion</a></div>
+      </section>
+    </div>
+  </main>
+
+  <aside class="side">
+    <div class="panel">
+      <h3>About fantasy</h3>
+      <p>Dragons, curses, small villages with big secrets. New rounds every 24 hours.</p>
+      <div class="facts">
+        <div><b>18.4k</b><span>members</span></div>
+        <div><b>312</b><span>open stories</span></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center">Start a story in fantasy</button>
+    </div>
+    <div class="panel">
+      <h3>Closing soon</h3>
+      <ul class="closing">
+        <li><a href="#">The cartographer's last commission</a><span>41m</span></li>
+        <li><a href="#">Nine wells, one bucket</a><span>1h 05m</span></li>
+        <li><a href="#">The lighthouse keeper who forgot the sea</a><span>3h 12m</span></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Place rules</h3>
+      <ol class="rules">
+        <li>Continue the story; don't restart it.</li>
+        <li>Keep each part under 10,000 characters.</li>
+        <li>Mark content warnings with tags.</li>
+      </ol>
+    </div>
+  </aside>
+</div>
+
+<div class="mock-switch" role="group" aria-label="Mockup view">
+  <button data-view="feed" class="on">Place feed</button>
+  <button data-view="story">Story</button>
+</div>
+
+<script>
+  const views = { feed: document.getElementById('view-feed'), story: document.getElementById('view-story') };
+  function show(v) {
+    for (const [k, el] of Object.entries(views)) el.hidden = k !== v;
+    document.querySelectorAll('.mock-switch button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.mock-switch button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+  document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.go); }));
+  if (location.hash === '#story') show('story');
+  // voting feedback (mockup only)
+  document.querySelectorAll('.votes').forEach(box => {
+    const score = box.querySelector('.score');
+    box.querySelectorAll('.vote').forEach(btn => btn.addEventListener('click', () => {
+      const up = btn.classList.contains('up');
+      const other = box.querySelector(up ? '.down' : '.up');
+      const was = btn.classList.contains('on'), wasOther = other.classList.contains('on');
+      let n = parseInt(score.textContent, 10);
+      if (isNaN(n)) return;
+      n += (was ? -1 : 1) * (up ? 1 : -1) + (wasOther ? (up ? 1 : -1) : 0);
+      btn.classList.toggle('on', !was); other.classList.remove('on');
+      btn.setAttribute('aria-pressed', String(!was)); other.setAttribute('aria-pressed', 'false');
+      score.textContent = n; score.classList.toggle('on', box.querySelector('.up').classList.contains('on'));
+      const cand = box.closest('.cand'); if (cand) { cand.classList.remove('voted'); void cand.offsetWidth; cand.classList.add('voted'); }
+    }));
+  });
+</script>
+</body>
+</html>

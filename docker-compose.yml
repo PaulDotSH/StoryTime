@@ -1,0 +1,23 @@
+# Local development services. The backend itself runs with `cargo run`.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: storytime
+      POSTGRES_PASSWORD: storytime
+      POSTGRES_DB: storytime_dev
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storytime"]
+      interval: 2s
+      retries: 20
+
+  # Catches outgoing mail; web UI at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["1025:1025", "8025:8025"]
+
+volumes:
+  pgdata:
