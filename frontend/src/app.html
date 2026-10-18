@@ -1,28 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<link rel="icon" href="/logo.ico" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<link rel="manifest" href="/manifest.json" />
-
-		<!-- Import Ionicon icons & Google Fonts our Bootstrap theme relies on -->
+		<link rel="icon" href="%sveltekit.assets%/logo.ico" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 		<link
-			href="//code.ionicframework.com/ionicons/2.0.1/css/ionicons.min.css"
+			href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
 			rel="stylesheet"
-			type="text/css"
 		/>
-		<link
-			href="//fonts.googleapis.com/css?family=Titillium+Web:700|Source+Serif+Pro:400,700|Merriweather+Sans:400,700|Source+Sans+Pro:400,300,600,700,300italic,400italic,600italic,700italic"
-			rel="stylesheet"
-			type="text/css"
-		/>
-		<!-- Import a stysheet from a css file locally from static folder-->
-		<link rel="stylesheet" href="/main.css" />
-
 		%sveltekit.head%
 	</head>
-	<body data-sveltekit-prefetch>
-		<div>%sveltekit.body%</div>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

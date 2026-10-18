@@ -1,28 +1,18 @@
-<script>
-	import { page } from '$app/stores';
+<script lang="ts">
+	import { page } from '$app/state';
 </script>
 
-<svelte:head>
-	<title>{$page.status}</title>
-</svelte:head>
+<svelte:head><title>{page.status} · StoryTime</title></svelte:head>
 
-<div>
-	{#if $page.status === 404}
-		<h1>Not found!</h1>
-	{:else}
-		<h1>Something went wrong</h1>
-	{/if}
-</div>
-
-<style>
-	h1 {
-		margin: 4em 0;
-		text-align: center;
-	}
-
-	@media (min-width: 480px) {
-		h1 {
-			font-size: 4em;
-		}
-	}
-</style>
+<main class="wide">
+	<div class="panel empty">
+		{#if page.status === 404}
+			<h2>This page isn't here</h2>
+			<p>It may have been removed, or the link is wrong.</p>
+		{:else}
+			<h2>Something went wrong</h2>
+			<p>{page.error?.message}</p>
+		{/if}
+		<a class="btn" href="/">Back to the front page</a>
+	</div>
+</main>

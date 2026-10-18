@@ -38,4 +38,26 @@ diesel print-schema > src/db/schema.rs
 
 ## Frontend
 
-The current `frontend/` is the old SvelteKit 1 shell. It will be replaced by a new SvelteKit 2 / Svelte 5 app in phase 6 of the plan.
+SvelteKit 3 / Svelte 5 with adapter-node, in `frontend/`. The design follows [design/mockup.html](design/mockup.html).
+
+```
+cd frontend
+pnpm install
+pnpm dev        # http://localhost:5173, backend expected on BACKEND_URL (default http://127.0.0.1:5431)
+pnpm check      # type-check
+pnpm build && node build   # production server (set ORIGIN and PORT)
+```
+
+The browser only talks to the frontend's origin: `/api/*` is proxied to the backend with cookies intact, so there's no CORS and the session cookie stays first-party. In production a reverse proxy can route `/api` straight to the backend instead.
+
+Kit 3 notes: config lives in `vite.config.ts` (`sveltekit({ adapter })`), and shared code is imported as `#lib/...` (package.json `imports`), with explicit `.ts` extensions for TypeScript modules.
+
+### Demo data
+
+With the backend running (`RUN_WORKER=true`) and an admin account (`cargo run -- make-admin <you>`):
+
+```
+python scripts/seed_demo.py --admin <you> --admin-password <password>
+```
+
+It creates 8 demo writers (password `correct horse battery`) and 7 stories at different stages.

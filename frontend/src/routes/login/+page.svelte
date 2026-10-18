@@ -1,48 +1,49 @@
-<script>
-	import { enhance } from '$app/forms';
-	import ListErrors from '$lib/ListErrors.svelte';
+<script lang="ts">
+	import { goto, invalidate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { api, message } from '#lib/api.ts';
+	import AuthCard from '#lib/components/AuthCard.svelte';
 
-	/** @type {import('./$types').ActionData} */
-	export let form;
+	let login = $state('');
+	let password = $state('');
+	let error = $state('');
+	let busy = $state(false);
+
+	async function submit(e: SubmitEvent) {
+		e.preventDefault();
+		busy = true;
+		error = '';
+		try {
+			await api(fetch, '/auth/login', { body: { login, password } });
+			await invalidate('app:session');
+			await goto(page.url.searchParams.get('next') ?? '/');
+		} catch (err) {
+			error = message(err);
+		} finally {
+			busy = false;
+		}
+	}
 </script>
 
-<svelte:head>
-	<title>Sign in • StoryTime</title>
-</svelte:head>
-
-<div class="auth-page">
-	<div class="container page">
-		<div class="row">
-			<div class="col-md-6 offset-md-3 col-xs-12">
-				<h1 class="text-xs-center">Sign In</h1>
-				<p class="text-xs-center">
-					<a href="/register">Need an account?</a>
-				</p>
-
-				<ListErrors errors={form?.errors} />
-
-				<form use:enhance method="POST">
-					<fieldset class="form-group">
-						<input
-							class="form-control form-control-lg"
-							name="username"
-							type="username"
-							required
-							placeholder="Username"
-						/>
-					</fieldset>
-					<fieldset class="form-group">
-						<input
-							class="form-control form-control-lg"
-							name="password"
-							type="password"
-							required
-							placeholder="Password"
-						/>
-					</fieldset>
-					<button class="btn btn-lg btn-primary pull-xs-right" type="submit">Sign in</button>
-				</form>
-			</div>
+<AuthCard title="Sign in" lede="Pick up the stories you're following.">
+	<form onsubmit={submit}>
+		{#if error}<p class="alert alert-error" role="alert">{error}</p>{/if}
+		<div class="field">
+			<label for="login">Username or email</label>
+			<input id="login" type="text" autocomplete="username" bind:value={login} required />
 		</div>
-	</div>
-</div>
+		<div class="field">
+			<label for="password">Password</label>
+			<input
+				id="password"
+				type="password"
+				autocomplete="current-password"
+				bind:value={password}
+				required
+			/>
+			<a class="hint link" href="/forgot">Forgot your password?</a>
+		</div>
+		<button class="btn btn-primary" style="width:100%" disabled={busy}>Sign in</button>
+	</form>
+	{#snippet footer()}New here? <a class="link" href="/register">Create an account</a>{/snippet}
+</AuthCard>

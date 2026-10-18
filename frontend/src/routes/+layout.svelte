@@ -1,15 +1,13 @@
-<script>
-	import { navigating } from '$app/stores';
-	import Nav from './Nav.svelte';
-	import PreloadingIndicator from './PreloadingIndicator.svelte';
+<script lang="ts">
+	import '../app.css';
+	import Topbar from '#lib/components/Topbar.svelte';
+	import NavRail from '#lib/components/NavRail.svelte';
+
+	let { data, children } = $props();
 </script>
 
-{#if $navigating}
-	<PreloadingIndicator />
-{/if}
-
-<Nav />
-
-<main>
-	<slot />
-</main>
+<Topbar me={data.me} unread={data.unread} />
+<div class="shell">
+	<NavRail places={data.places} me={data.me} />
+	{@render children()}
+</div>

@@ -459,6 +459,13 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - Admins can award or revoke any badge.
   - 26 integration tests.
 
+- **Phase 6, done (2026-10-18).**
+  - New frontend on **SvelteKit 3.1 / Svelte 5** (newer than the planned 2.x; it was the current major) with adapter-node.
+  - Pages: home and place feeds (five sorts, tag filters, cursor paging), the story reader (canon spine, open round with a draining clock, candidates, votes, composer with ending rules, threaded comments, edit/withdraw, moderator removal), start a story, profile (stats, badges, stories/parts/comments), notifications, settings (password, email, PlotPoints history), badge shop, moderation (queue, settings, tags, bans, moderators, transfer), and auth (sign in, join, confirm, forgot/reset).
+  - Same-origin `/api` proxy, so cookies stay HttpOnly and first-party.
+  - Verified in a browser at mobile width (sign in, vote, post, comment, notifications, shop, moderation) and with headless desktop screenshots. `pnpm check` is clean and the production build serves.
+  - `scripts/seed_demo.py` fills a dev database with demo content.
+
 #### Stripe PlotPoints purchases (next, needs Stripe test keys)
 
 1. `POST /shop/plot-points/checkout {pack}` creates a Stripe Checkout Session server-side. Packs and prices live in config; `client_reference_id` carries the user id. It returns the session URL.

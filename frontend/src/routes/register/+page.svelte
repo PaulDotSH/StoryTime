@@ -1,57 +1,66 @@
-<script>
-	import { enhance } from '$app/forms';
-	import ListErrors from '$lib/ListErrors.svelte';
+<script lang="ts">
+	import { goto, invalidate } from '$app/navigation';
+	import { api, message } from '#lib/api.ts';
+	import AuthCard from '#lib/components/AuthCard.svelte';
 
-	/** @type {import('./$types').ActionData} */
-	export let form;
+	let username = $state('');
+	let email = $state('');
+	let password = $state('');
+	let error = $state('');
+	let busy = $state(false);
+
+	async function submit(e: SubmitEvent) {
+		e.preventDefault();
+		busy = true;
+		error = '';
+		try {
+			await api(fetch, '/auth/register', { body: { username, email, password } });
+			await invalidate('app:session');
+			await goto('/');
+		} catch (err) {
+			error = message(err);
+		} finally {
+			busy = false;
+		}
+	}
 </script>
 
-<svelte:head>
-	<title>Sign up • StoryTime</title>
-</svelte:head>
-
-<div class="auth-page">
-	<div class="container page">
-		<div class="row">
-			<div class="col-md-6 offset-md-3 col-xs-12">
-				<h1 class="text-xs-center">Sign up</h1>
-				<p class="text-xs-center">
-					<a href="/login">Have an account?</a>
-				</p>
-
-				<ListErrors errors={form?.errors} />
-
-				<form use:enhance method="POST">
-					<fieldset class="form-group">
-						<input
-							class="form-control form-control-lg"
-							name="username"
-							type="text"
-							required
-							placeholder="Your Name"
-						/>
-					</fieldset>
-					<fieldset class="form-group">
-						<input
-							class="form-control form-control-lg"
-							name="email"
-							type="email"
-							required
-							placeholder="Email"
-						/>
-					</fieldset>
-					<fieldset class="form-group">
-						<input
-							class="form-control form-control-lg"
-							name="password"
-							type="password"
-							required
-							placeholder="Password"
-						/>
-					</fieldset>
-					<button class="btn btn-lg btn-primary pull-xs-right">Sign up</button>
-				</form>
-			</div>
+<AuthCard title="Join StoryTime" lede="Write the next part of someone's story, or start your own.">
+	<form onsubmit={submit}>
+		{#if error}<p class="alert alert-error" role="alert">{error}</p>{/if}
+		<div class="field">
+			<label for="username">Username</label>
+			<input
+				id="username"
+				type="text"
+				autocomplete="username"
+				bind:value={username}
+				required
+				minlength="3"
+				maxlength="24"
+				pattern="[A-Za-z0-9_]+"
+			/>
+			<span class="hint">3–24 characters: letters, numbers and underscores.</span>
 		</div>
-	</div>
-</div>
+		<div class="field">
+			<label for="email">Email</label>
+			<input id="email" type="email" autocomplete="email" bind:value={email} required />
+			<span class="hint">We'll send a link to confirm it before you can post.</span>
+		</div>
+		<div class="field">
+			<label for="password">Password</label>
+			<input
+				id="password"
+				type="password"
+				autocomplete="new-password"
+				bind:value={password}
+				required
+				minlength="8"
+				maxlength="128"
+			/>
+			<span class="hint">At least 8 characters.</span>
+		</div>
+		<button class="btn btn-primary" style="width:100%" disabled={busy}>Create account</button>
+	</form>
+	{#snippet footer()}Already have an account? <a class="link" href="/login">Sign in</a>{/snippet}
+</AuthCard>

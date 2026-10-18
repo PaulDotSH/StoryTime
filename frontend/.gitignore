@@ -1,7 +1,7 @@
-.DS_Store
-/node_modules
+node_modules
 /build
-/.netlify
 /.svelte-kit
-/.vercel_build_output
-/package-lock.json
+.env
+.env.*
+!.env.example
+vite.config.*.timestamp-*

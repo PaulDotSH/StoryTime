@@ -22,3 +22,5 @@ target/
 /frontend/vite.config.js.timestamp-*
 /frontend/vite.config.ts.timestamp-*
 /.idea
+# Local editor/agent tooling
+/.claude
