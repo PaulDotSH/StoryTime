@@ -23,7 +23,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
         .nest("/auth", auth::router())
-        .route("/me", get(me::get_me))
+        .nest("/me", me::router())
         .route("/feed", get(feed::global))
         .nest("/places", places::router())
         .nest("/stories", stories::router())

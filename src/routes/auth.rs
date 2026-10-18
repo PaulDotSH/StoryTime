@@ -5,7 +5,7 @@ use axum_extra::extract::cookie::CookieJar;
 use chrono::{Duration, Utc};
 use diesel::prelude::*;
 use diesel::sql_types::{Bytea, Int8};
-use diesel_async::RunQueryDsl;
+use diesel_async::{AsyncConnection, RunQueryDsl};
 use serde::Deserialize;
 
 use crate::AppState;
@@ -19,6 +19,8 @@ use crate::routes::me::load_me;
 const PURPOSE_CONFIRM: i16 = 0;
 const CONFIRM_TTL: Duration = Duration::hours(24);
 const RESEND_COOLDOWN: Duration = Duration::seconds(60);
+const PURPOSE_RESET: i16 = 1;
+const RESET_TTL: Duration = Duration::hours(1);
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -27,6 +29,8 @@ pub fn router() -> Router<AppState> {
         .route("/logout", post(logout))
         .route("/confirm", post(confirm))
         .route("/resend", post(resend))
+        .route("/password/forgot", post(forgot_password))
+        .route("/password/reset", post(reset_password))
 }
 
 #[derive(Deserialize)]
@@ -36,25 +40,32 @@ pub struct Register {
     password: String,
 }
 
-fn validate_registration(r: &Register) -> AppResult<()> {
-    let name_ok = (3..=24).contains(&r.username.len())
-        && r.username
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    if !name_ok {
+fn validate_username(name: &str) -> AppResult<()> {
+    let ok = (3..=24).contains(&name.len())
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if !ok {
         return Err(AppError::Validation(
             "Usernames are 3–24 characters: letters, numbers and underscores.".into(),
         ));
     }
-    let email = r.email.trim();
-    let email_ok = email.len() <= 254
+    Ok(())
+}
+
+/// Returns the trimmed address.
+pub(crate) fn validate_email(email: &str) -> AppResult<String> {
+    let email = email.trim();
+    let ok = email.len() <= 254
         && email
             .split_once('@')
             .is_some_and(|(local, domain)| !local.is_empty() && domain.contains('.'));
-    if !email_ok {
+    if !ok {
         return Err(AppError::Validation("Enter a valid email address.".into()));
     }
-    if !(8..=128).contains(&r.password.chars().count()) {
+    Ok(email.to_owned())
+}
+
+pub(crate) fn validate_password(password: &str) -> AppResult<()> {
+    if !(8..=128).contains(&password.chars().count()) {
         return Err(AppError::Validation(
             "Passwords are 8–128 characters.".into(),
         ));
@@ -67,8 +78,9 @@ async fn register(
     jar: CookieJar,
     Json(body): Json<Register>,
 ) -> AppResult<(StatusCode, CookieJar, Json<Me>)> {
-    validate_registration(&body)?;
-    let email = body.email.trim().to_owned();
+    validate_username(&body.username)?;
+    let email = validate_email(&body.email)?;
+    validate_password(&body.password)?;
     let pw_hash = auth::hash_password(body.password).await?;
 
     let mut conn = state.db.get().await?;
@@ -229,7 +241,11 @@ async fn resend(State(state): State<AppState>, user: AuthUser) -> AppResult<Stat
 }
 
 /// Replaces any earlier confirmation token and emails a fresh link.
-async fn send_confirmation(state: &AppState, user_id: i64, email: &str) -> AppResult<()> {
+pub(crate) async fn send_confirmation(
+    state: &AppState,
+    user_id: i64,
+    email: &str,
+) -> AppResult<()> {
     let (token, hash) = auth::new_token();
     let mut conn = state.db.get().await?;
     diesel::delete(
@@ -259,4 +275,126 @@ async fn send_confirmation(state: &AppState, user_id: i64, email: &str) -> AppRe
         ),
     );
     Ok(())
+}
+
+// ------------------------------------------------------------------ password reset
+
+#[derive(Deserialize)]
+pub struct Forgot {
+    email: String,
+}
+
+/// Emails a reset link if the address belongs to an account. Always answers 204, so the
+/// endpoint can't be used to find out which emails are registered.
+async fn forgot_password(
+    State(state): State<AppState>,
+    Json(body): Json<Forgot>,
+) -> AppResult<StatusCode> {
+    let email = body.email.trim().to_owned();
+    let mut conn = state.db.get().await?;
+    let found = users::table
+        .filter(lower(users::email).eq(lower(&email)))
+        .select((users::id, users::email))
+        .first::<(i64, String)>(&mut conn)
+        .await
+        .optional()?;
+    let Some((user_id, address)) = found else {
+        return Ok(StatusCode::NO_CONTENT);
+    };
+    let recent: i64 = email_tokens::table
+        .filter(email_tokens::user_id.eq(user_id))
+        .filter(email_tokens::purpose.eq(PURPOSE_RESET))
+        .filter(email_tokens::created_at.gt(Utc::now() - RESEND_COOLDOWN))
+        .count()
+        .get_result(&mut conn)
+        .await?;
+    if recent > 0 {
+        return Ok(StatusCode::NO_CONTENT);
+    }
+
+    let (token, hash) = auth::new_token();
+    diesel::delete(
+        email_tokens::table
+            .filter(email_tokens::user_id.eq(user_id))
+            .filter(email_tokens::purpose.eq(PURPOSE_RESET)),
+    )
+    .execute(&mut conn)
+    .await?;
+    diesel::insert_into(email_tokens::table)
+        .values((
+            email_tokens::token_hash.eq(hash),
+            email_tokens::user_id.eq(user_id),
+            email_tokens::purpose.eq(PURPOSE_RESET),
+            email_tokens::expires_at.eq(Utc::now() + RESET_TTL),
+        ))
+        .execute(&mut conn)
+        .await?;
+
+    let link = format!(
+        "{}/reset-password?token={token}",
+        state.config.public_origin
+    );
+    state.mailer.send(
+        &address,
+        "Reset your StoryTime password",
+        format!(
+            "Someone asked to reset the password for your StoryTime account.\n\n\
+             Choose a new password here:\n{link}\n\n\
+             The link expires in an hour. If it wasn't you, ignore this email; your password stays the same."
+        ),
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct Reset {
+    token: String,
+    password: String,
+}
+
+/// Sets a new password from an emailed link and signs out every session. Following the
+/// link also proves the email address, so an unconfirmed account becomes confirmed.
+async fn reset_password(
+    State(state): State<AppState>,
+    Json(body): Json<Reset>,
+) -> AppResult<StatusCode> {
+    validate_password(&body.password)?;
+    let pw_hash = auth::hash_password(body.password).await?;
+    let token_hash = auth::hash_token(&body.token);
+    let mut conn = state.db.get().await?;
+    conn.transaction(async |conn| {
+        let user_id: Option<i64> = diesel::delete(
+            email_tokens::table
+                .filter(email_tokens::token_hash.eq(&token_hash))
+                .filter(email_tokens::purpose.eq(PURPOSE_RESET))
+                .filter(email_tokens::expires_at.gt(Utc::now())),
+        )
+        .returning(email_tokens::user_id)
+        .get_result(conn)
+        .await
+        .optional()?;
+        let Some(user_id) = user_id else {
+            return Err(AppError::BadRequest(
+                "This reset link is invalid or has expired. Ask for a new one.".into(),
+            ));
+        };
+        diesel::update(users::table.find(user_id))
+            .set(users::pw_hash.eq(&pw_hash))
+            .execute(conn)
+            .await?;
+        diesel::update(
+            users::table
+                .find(user_id)
+                .filter(users::role.eq(Role::Unconfirmed)),
+        )
+        .set(users::role.eq(Role::User))
+        .execute(conn)
+        .await?;
+        diesel::delete(sessions::table.filter(sessions::user_id.eq(user_id)))
+            .execute(conn)
+            .await?;
+        Ok::<_, AppError>(())
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

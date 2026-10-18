@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::auth::{AuthUser, Role};
-use crate::db::schema::{pp_ledger, users};
+use crate::db::schema::{badges, pp_ledger, user_badges, users};
 use crate::error::{AppError, AppResult};
+use crate::notifications::{self, Kind};
 use crate::routes::moderation::find_user;
 
 /// `pp_ledger.reason` for manual adjustments.
@@ -24,6 +25,10 @@ pub fn router() -> Router<AppState> {
         .route("/users/{username}/ban", put(ban).delete(unban))
         .route("/users/{username}/role", put(set_role))
         .route("/users/{username}/plot-points", post(adjust_plot_points))
+        .route(
+            "/users/{username}/badges/{badge_id}",
+            put(award_badge).delete(revoke_badge),
+        )
 }
 
 fn require_admin(user: &AuthUser) -> AppResult<()> {
@@ -182,4 +187,63 @@ async fn adjust_plot_points(
     Ok(Json(Balance {
         plot_points: balance,
     }))
+}
+
+/// Awards a badge (any badge, including ones not sold in the shop). Idempotent.
+async fn award_badge(
+    State(state): State<AppState>,
+    Path((username, badge_id)): Path<(String, i16)>,
+    user: AuthUser,
+) -> AppResult<StatusCode> {
+    require_admin(&user)?;
+    let mut conn = state.db.get().await?;
+    let target = find_user(&mut conn, &username).await?;
+    let name: String = badges::table
+        .find(badge_id)
+        .select(badges::name)
+        .first(&mut conn)
+        .await?;
+    conn.transaction(async |conn| {
+        let added = diesel::insert_into(user_badges::table)
+            .values((
+                user_badges::user_id.eq(target.id),
+                user_badges::badge_id.eq(badge_id),
+            ))
+            .on_conflict_do_nothing()
+            .execute(conn)
+            .await?;
+        if added > 0 {
+            notifications::notify(
+                conn,
+                target.id,
+                Kind::BadgeEarned,
+                serde_json::json!({ "badge": badge_id, "name": name, "awarded": true }),
+            )
+            .await?;
+        }
+        Ok::<_, AppError>(())
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn revoke_badge(
+    State(state): State<AppState>,
+    Path((username, badge_id)): Path<(String, i16)>,
+    user: AuthUser,
+) -> AppResult<StatusCode> {
+    require_admin(&user)?;
+    let mut conn = state.db.get().await?;
+    let target = find_user(&mut conn, &username).await?;
+    let removed = diesel::delete(
+        user_badges::table
+            .filter(user_badges::user_id.eq(target.id))
+            .filter(user_badges::badge_id.eq(badge_id)),
+    )
+    .execute(&mut conn)
+    .await?;
+    if removed == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }

@@ -355,3 +355,54 @@ async fn decorate(conn: &mut AsyncPgConnection, rows: Vec<Row>) -> AppResult<Vec
         })
         .collect())
 }
+
+/// A user's own stories for their profile, newest first (`stories_author` index). Includes
+/// abandoned stories; pending ones only when the viewer is the author.
+pub async fn by_author(
+    conn: &mut AsyncPgConnection,
+    author_id: i64,
+    include_pending: bool,
+    cursor: Option<&str>,
+    limit: Option<i64>,
+) -> AppResult<FeedPage> {
+    let limit = limit.unwrap_or(25).clamp(1, 50);
+    let visible = if include_pending {
+        sql::<Bool>("stories.status IN (0, 1, 2, 4)")
+    } else {
+        sql::<Bool>("stories.status IN (0, 1, 2)")
+    };
+    let mut query = stories::table
+        .inner_join(places::table)
+        .inner_join(users::table)
+        .filter(stories::author_id.eq(author_id))
+        .filter(visible)
+        .order(stories::id.desc())
+        .select((
+            stories::id,
+            stories::title,
+            places::slug,
+            users::username,
+            stories::status,
+            stories::canon_depth,
+            stories::canon_tip,
+            stories::next_canon_at,
+            stories::score,
+            stories::hot,
+            stories::last_activity_at,
+            stories::comment_count,
+        ))
+        .limit(limit + 1)
+        .into_boxed();
+    if let Some(c) = cursor {
+        query = query.filter(stories::id.lt(c.parse::<Uuid>().map_err(|_| bad_cursor())?));
+    }
+    let mut rows: Vec<Row> = query.load(conn).await?;
+    let next = if rows.len() as i64 > limit {
+        rows.truncate(limit as usize);
+        rows.last().map(|r| r.id.to_string())
+    } else {
+        None
+    };
+    let items = decorate(conn, rows).await?;
+    Ok(FeedPage { items, next })
+}

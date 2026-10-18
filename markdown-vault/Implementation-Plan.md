@@ -452,6 +452,23 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - New notification kinds: approved, rejected, content removed, moderator added, banned.
   - 22 integration tests.
 
+- **Phase 5, done (2026-10-18). Stripe is still to do; design below.**
+  - Profiles: stats (stories started, canon parts), plus paginated lists of the user's stories, parts and comments. Abandoned stories stay on the profile; pending ones show only to their author; removed and deleted content is hidden.
+  - Account: PlotPoints ledger history, password change (signs out other sessions), email change (re-confirmation required).
+  - Forgot/reset password: always answers 204, so it can't reveal which emails exist. Links expire after 1h and are single-use. A reset signs out every session and confirms the email.
+  - Admins can award or revoke any badge.
+  - 26 integration tests.
+
+#### Stripe PlotPoints purchases (next, needs Stripe test keys)
+
+1. `POST /shop/plot-points/checkout {pack}` creates a Stripe Checkout Session server-side. Packs and prices live in config; `client_reference_id` carries the user id. It returns the session URL.
+2. `POST /stripe/webhook` verifies `Stripe-Signature`: HMAC-SHA256 with the webhook secret, a 5-minute timestamp tolerance, and a constant-time compare. On `checkout.session.completed` with `payment_status = paid`, it credits the user in one transaction.
+3. **Idempotency:** add a unique partial index `pp_ledger (ref) WHERE reason = 0`, with `ref` = the Checkout Session id. The ledger insert is `ON CONFLICT DO NOTHING`, and `plot_points` is only incremented when a row was actually inserted. Stripe's webhook retries then can't double-credit.
+4. Refunds: `charge.refunded` writes a negative `refund` ledger entry. If the user already spent the points, the balance CHECK refuses; flag the account for an admin instead of going negative.
+5. Test locally with `stripe listen --forward-to localhost:5431/stripe/webhook` and test cards.
+
+Also still open: account deletion (anonymize the user row, keep their writing as "[deleted]").
+
 Phases 0→1→2 are sequential (phase 0 now includes the schema, because the ORM switch would otherwise mean porting to the old schema and then again to the new one). After phase 2, phases 3, 4 and 5 are independent of one another, and phase 6 can start against the phase-2 API.
 
 ## 6. Decisions (settled 2026-10-18)
