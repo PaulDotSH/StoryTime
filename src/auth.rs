@@ -29,6 +29,46 @@ use crate::db::schema::{sessions, users};
 use crate::error::{AppError, AppResult};
 
 pub const SESSION_COOKIE: &str = "st_session";
+
+/// How long a validated session is trusted without asking the database again. Changes that
+/// matter (logout, bans, role changes, password resets) invalidate entries right away on this
+/// instance; other instances catch up within this window.
+const SESSION_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// In-process cache of validated sessions, keyed by token hash.
+#[derive(Clone)]
+pub struct SessionCache(moka::sync::Cache<Vec<u8>, (AuthUser, DateTime<Utc>)>);
+
+impl SessionCache {
+    pub fn new() -> Self {
+        Self(
+            moka::sync::Cache::builder()
+                .max_capacity(200_000)
+                .time_to_live(SESSION_CACHE_TTL)
+                .support_invalidation_closures()
+                .build(),
+        )
+    }
+
+    /// Forget one session (logout).
+    pub fn forget(&self, token_hash: &[u8]) {
+        self.0.invalidate(token_hash);
+    }
+
+    /// Forget every cached session of a user (role, ban, password or email changes).
+    pub fn forget_user(&self, user_id: i64) {
+        // Only fails if closures weren't enabled on the builder, which they are.
+        let _ = self
+            .0
+            .invalidate_entries_if(move |_, (user, _)| user.id == user_id);
+    }
+}
+
+impl Default for SessionCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 pub const SESSION_TTL: Duration = Duration::days(30);
 
 #[repr(i16)]
@@ -177,21 +217,39 @@ impl AuthUser {
             return Ok(None);
         };
 
+        let hash = hash_token(token);
+        if let Some((user, expires_at)) = state.sessions.0.get(&hash) {
+            if expires_at > Utc::now() {
+                return Ok(Some(user));
+            }
+            state.sessions.forget(&hash);
+        }
+
         let mut conn = state.db.get().await?;
         let row = sessions::table
             .inner_join(users::table)
-            .filter(sessions::token_hash.eq(hash_token(token)))
+            .filter(sessions::token_hash.eq(&hash))
             .filter(sessions::expires_at.gt(Utc::now()))
-            .select((users::id, users::username, users::role, users::banned_until))
-            .first::<(i64, String, Role, Option<DateTime<Utc>>)>(&mut conn)
+            .select((
+                users::id,
+                users::username,
+                users::role,
+                users::banned_until,
+                sessions::expires_at,
+            ))
+            .first::<(i64, String, Role, Option<DateTime<Utc>>, DateTime<Utc>)>(&mut conn)
             .await
             .optional()?;
 
-        Ok(row.map(|(id, username, role, banned_until)| AuthUser {
-            id,
-            username,
-            role,
-            banned_until,
+        Ok(row.map(|(id, username, role, banned_until, expires_at)| {
+            let user = AuthUser {
+                id,
+                username,
+                role,
+                banned_until,
+            };
+            state.sessions.0.insert(hash, (user.clone(), expires_at));
+            user
         }))
     }
 }

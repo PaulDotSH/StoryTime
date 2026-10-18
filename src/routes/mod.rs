@@ -19,10 +19,20 @@ use diesel_async::SimpleAsyncConnection;
 use crate::AppState;
 use crate::error::AppResult;
 
-pub fn router() -> Router<AppState> {
+pub fn router(config: &crate::config::Config) -> Router<AppState> {
+    let mut auth_routes = auth::router();
+    if config.rate_limit {
+        // Sign-in, sign-up and email endpoints: 10 at once, then one every 6 seconds per client.
+        let key = crate::ratelimit::ClientIp {
+            trust_proxy: config.trust_proxy,
+        };
+        let strict = crate::ratelimit::limit(key, std::time::Duration::from_secs(6), 10);
+        auth_routes = auth_routes.layer(crate::ratelimit::layer(&strict));
+        crate::ratelimit::spawn_cleanup(vec![strict]);
+    }
     Router::new()
         .route("/health", get(health))
-        .nest("/auth", auth::router())
+        .nest("/auth", auth_routes)
         .nest("/me", me::router())
         .route("/feed", get(feed::global))
         .nest("/places", places::router())

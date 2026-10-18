@@ -15,6 +15,12 @@ pub struct Config {
     pub mail_from: String,
     /// Length of one story round. 24 hours in production; shorten it for local demos.
     pub round_secs: i64,
+    /// Per-client rate limits. Off only in tests.
+    pub rate_limit: bool,
+    /// Identify clients by `X-Forwarded-For` (set by the frontend proxy). See src/ratelimit.rs.
+    pub trust_proxy: bool,
+    pub statement_timeout_ms: u64,
+    pub slow_query_ms: u64,
     /// Run the background worker (canonization, hot ranking, cleanup) in this process.
     pub run_worker: bool,
 }
@@ -58,7 +64,20 @@ impl Config {
             mail_from: var_or("MAIL_FROM", "StoryTime <no-reply@storytime.local>"),
             round_secs: parse::<i64>("ROUND_MINUTES", "1440")? * 60,
             run_worker: parse("RUN_WORKER", "true")?,
+            rate_limit: parse("RATE_LIMIT", "true")?,
+            trust_proxy: parse("TRUST_PROXY", "false")?,
+            statement_timeout_ms: parse("STATEMENT_TIMEOUT_MS", "5000")?,
+            slow_query_ms: parse("SLOW_QUERY_MS", "100")?,
         })
+    }
+}
+
+impl Config {
+    pub fn pool_settings(&self) -> crate::db::PoolSettings {
+        let mut s = crate::db::PoolSettings::new(self.pool_size);
+        s.statement_timeout = std::time::Duration::from_millis(self.statement_timeout_ms);
+        s.slow_query = std::time::Duration::from_millis(self.slow_query_ms);
+        s
     }
 }
 

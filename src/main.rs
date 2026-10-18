@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use storytime_backend::config::Config;
 use storytime_backend::mail::Mailer;
 use storytime_backend::{AppState, app, db};
@@ -17,8 +15,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .init();
 
     let config = Config::from_env()?;
-    let pool = db::pool(&config.database_url, config.pool_size)?;
-    db::migrate(&pool).await?;
+    db::migrate(&config.database_url).await?;
+    let pool = db::pool(&config.database_url, config.pool_settings())?;
 
     // `storytime-backend make-admin <username>`: bootstrap the first site admin.
     let args: Vec<String> = std::env::args().collect();
@@ -29,23 +27,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return make_admin(&pool, username).await;
     }
 
-    let state = AppState {
-        db: pool,
-        mailer: Mailer::new(&config)?,
-        config: Arc::new(config),
-    };
+    let state = AppState::new(pool, Mailer::new(&config)?, config);
     if state.config.run_worker {
         storytime_backend::worker::spawn(state.clone());
     }
     let listener = TcpListener::bind(state.config.bind_addr).await?;
     tracing::info!(addr = %state.config.bind_addr, "StoryTime backend listening");
 
-    axum::serve(listener, app(state))
-        .with_graceful_shutdown(async {
-            tokio::signal::ctrl_c().await.ok();
-            tracing::info!("shutting down");
-        })
-        .await?;
+    axum::serve(
+        listener,
+        app(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(async {
+        tokio::signal::ctrl_c().await.ok();
+        tracing::info!("shutting down");
+    })
+    .await?;
     Ok(())
 }
 

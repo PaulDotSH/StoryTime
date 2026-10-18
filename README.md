@@ -2,7 +2,7 @@
 
 A collaborative, reddit-like story-writing platform. Someone opens a story in a place, and others write competing continuations. Every 24 hours the top-voted continuation becomes canon and the next round starts from it.
 
-The plan, the database design and the open work live in [markdown-vault/Implementation-Plan.md](markdown-vault/Implementation-Plan.md). The frontend direction is in [design/mockup.html](design/mockup.html).
+The plan, the database design and the open work live in [markdown-vault/Implementation-Plan.md](markdown-vault/Implementation-Plan.md). Running it in production (topology, settings, backups, monitoring, load-test results) is covered in [markdown-vault/Operations.md](markdown-vault/Operations.md). The frontend direction is in [design/mockup.html](design/mockup.html).
 
 ## Backend
 

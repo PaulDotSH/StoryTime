@@ -3,8 +3,6 @@
 
 #![allow(dead_code)]
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
@@ -25,6 +23,11 @@ pub struct TestApp {
 
 impl TestApp {
     pub async fn new() -> Self {
+        Self::new_with(|_| {}).await
+    }
+
+    /// Like `new`, with a chance to adjust the config first (e.g. turn rate limiting on).
+    pub async fn new_with(adjust: impl FnOnce(&mut Config)) -> Self {
         dotenvy::dotenv().ok();
         let admin_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set for tests");
         let db_name = format!("st_test_{}", uuid::Uuid::now_v7().simple());
@@ -35,7 +38,7 @@ impl TestApp {
             .unwrap();
 
         let (base, _) = admin_url.rsplit_once('/').unwrap();
-        let config = Config {
+        let mut config = Config {
             database_url: format!("{base}/{db_name}"),
             pool_size: 4,
             bind_addr: "127.0.0.1:0".parse().unwrap(),
@@ -45,14 +48,15 @@ impl TestApp {
             mail_from: "StoryTime <test@storytime.local>".into(),
             round_secs: 24 * 3600,
             run_worker: false,
+            rate_limit: false,
+            trust_proxy: false,
+            statement_timeout_ms: 5000,
+            slow_query_ms: 100,
         };
-        let pool = db::pool(&config.database_url, config.pool_size).unwrap();
-        db::migrate(&pool).await.unwrap();
-        let state = AppState {
-            db: pool,
-            mailer: Mailer::new(&config).unwrap(),
-            config: Arc::new(config),
-        };
+        adjust(&mut config);
+        db::migrate(&config.database_url).await.unwrap();
+        let pool = db::pool(&config.database_url, config.pool_settings()).unwrap();
+        let state = AppState::new(pool, Mailer::new(&config).unwrap(), config);
         Self {
             router: app(state.clone()),
             state,

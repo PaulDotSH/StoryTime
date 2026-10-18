@@ -466,6 +466,14 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - Verified in a browser at mobile width (sign in, vote, post, comment, notifications, shop, moderation) and with headless desktop screenshots. `pnpm check` is clean and the production build serves.
   - `scripts/seed_demo.py` fills a dev database with demo content.
 
+- **Phase 7, done (2026-10-18).** Details and runbook: [Operations.md](Operations.md).
+  - Pool: wait and create timeouts, a per-connection `statement_timeout`, idle-in-transaction timeout, and a slow-query log (SQL only, never binds). Migrations run on their own connection.
+  - A 30s in-process session cache, invalidated on logout, confirmation, password/email changes, and admin bans or role changes.
+  - Per-client rate limits (tower_governor) with a `TRUST_PROXY` switch; 429s carry `Retry-After`.
+  - Security headers on both tiers, plus a nonce-based CSP on the frontend.
+  - Load test on 200k stories: 7.8k req/s on the hot feed (p99 10 ms), 13k on the story view, 33k on cached `/me`. A worst-case single-snippet vote storm stayed consistent at 8k writes/s. EXPLAIN of every remaining hot query showed index scans under 1 ms, so nothing needed fixing.
+  - 30 integration tests.
+
 #### Stripe PlotPoints purchases (next, needs Stripe test keys)
 
 1. `POST /shop/plot-points/checkout {pack}` creates a Stripe Checkout Session server-side. Packs and prices live in config; `client_reference_id` carries the user id. It returns the session URL.

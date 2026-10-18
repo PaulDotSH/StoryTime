@@ -75,6 +75,7 @@ async fn ban(
         .set(users::banned_until.eq(until))
         .execute(&mut conn)
         .await?;
+    state.sessions.forget_user(target.id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -90,6 +91,7 @@ async fn unban(
         .set(users::banned_until.eq(None::<DateTime<Utc>>))
         .execute(&mut conn)
         .await?;
+    state.sessions.forget_user(target.id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -129,6 +131,7 @@ async fn set_role(
         .set(users::role.eq(role))
         .execute(&mut conn)
         .await?;
+    state.sessions.forget_user(target.id);
     Ok(StatusCode::NO_CONTENT)
 }
 

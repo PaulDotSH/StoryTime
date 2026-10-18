@@ -157,12 +157,12 @@ async fn logout(
     jar: CookieJar,
 ) -> AppResult<(StatusCode, CookieJar)> {
     if let Some(cookie) = jar.get(SESSION_COOKIE) {
+        let hash = auth::hash_token(cookie.value());
+        state.sessions.forget(&hash);
         let mut conn = state.db.get().await?;
-        diesel::delete(
-            sessions::table.filter(sessions::token_hash.eq(auth::hash_token(cookie.value()))),
-        )
-        .execute(&mut conn)
-        .await?;
+        diesel::delete(sessions::table.filter(sessions::token_hash.eq(&hash)))
+            .execute(&mut conn)
+            .await?;
     }
     let jar = jar.add(auth::clear_session_cookie(state.config.cookie_secure));
     Ok((StatusCode::NO_CONTENT, jar))
@@ -176,7 +176,6 @@ pub struct Confirm {
 #[derive(QueryableByName)]
 struct ConfirmedUser {
     #[diesel(sql_type = Int8)]
-    #[allow(dead_code)]
     id: i64,
 }
 
@@ -202,7 +201,10 @@ async fn confirm(
     .optional()?;
 
     match confirmed {
-        Some(_) => Ok(StatusCode::NO_CONTENT),
+        Some(user) => {
+            state.sessions.forget_user(user.id);
+            Ok(StatusCode::NO_CONTENT)
+        }
         None => Err(AppError::BadRequest(
             "This confirmation link is invalid or has expired. Request a new one from your account."
                 .into(),
@@ -393,8 +395,9 @@ async fn reset_password(
         diesel::delete(sessions::table.filter(sessions::user_id.eq(user_id)))
             .execute(conn)
             .await?;
-        Ok::<_, AppError>(())
+        Ok::<_, AppError>(user_id)
     })
-    .await?;
+    .await
+    .map(|user_id| state.sessions.forget_user(user_id))?;
     Ok(StatusCode::NO_CONTENT)
 }

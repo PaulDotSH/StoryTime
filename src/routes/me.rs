@@ -193,6 +193,7 @@ async fn change_password(
         Ok::<_, AppError>(())
     })
     .await?;
+    state.sessions.forget_user(user.id);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -231,6 +232,7 @@ async fn change_email(
         Err(err) => return Err(err.into()),
     }
     drop(conn);
+    state.sessions.forget_user(user.id);
     send_confirmation(&state, user.id, &email).await?;
     Ok(StatusCode::NO_CONTENT)
 }
