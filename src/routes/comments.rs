@@ -151,7 +151,7 @@ pub async fn list(
         .order((comments::score.desc(), comments::id.asc()))
         .select((
             comments::id,
-            users::username,
+            users::display_name,
             comments::body,
             comments::deleted,
             comments::score,

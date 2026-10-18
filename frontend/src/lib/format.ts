@@ -38,3 +38,8 @@ export function placeColor(slug: string): string {
 	for (const ch of slug) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
 	return palette[h % palette.length];
 }
+
+/** Profile link for an author; none for deleted accounts (shown as "[deleted]"). */
+export function profileHref(author: string | null): string | undefined {
+	return author && author !== '[deleted]' ? `/u/${author}` : undefined;
+}

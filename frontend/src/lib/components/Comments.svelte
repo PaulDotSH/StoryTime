@@ -2,7 +2,7 @@
 	import Comments from './Comments.svelte';
 	import VoteButtons from './VoteButtons.svelte';
 	import { api, message } from '#lib/api.ts';
-	import { timeAgo } from '#lib/format.ts';
+	import { timeAgo, profileHref } from '#lib/format.ts';
 	import type { Comment, Me, Page } from '#lib/types.ts';
 
 	/** One level of a comment thread; replies load on demand through the same component. */
@@ -103,7 +103,7 @@
 					{#if c.deleted}
 						<span class="gone">[deleted]</span>
 					{:else}
-						<a href="/u/{c.author}"><b>{c.author}</b></a>
+						<a href={profileHref(c.author)}><b>{c.author}</b></a>
 					{/if}
 					<span>{timeAgo(c.created_at)}</span>
 					{#if c.edited_at && !c.deleted}<span>edited</span>{/if}

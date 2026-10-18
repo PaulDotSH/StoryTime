@@ -95,4 +95,15 @@ These were measured on the developer machine (24 threads, Postgres 18 on the sam
 - [x] CSRF: the session cookie is SameSite=Lax, and the API only accepts JSON bodies, which need a CORS preflight that only `PUBLIC_ORIGIN` passes
 - [x] Statement timeout, pool wait timeout, request body limit (64 KiB), request timeout (10s)
 - [ ] Stripe webhooks: verify signatures (design in the plan) before taking real payments
-- [ ] Account deletion / data export (GDPR) before an EU launch
+- [x] Data export (GDPR): `GET /me/export` downloads everything stored about the user as JSON (profile, email, stories, parts, comments, votes, badges, PlotPoints ledger, notifications, owned places)
+- [x] Account deletion (GDPR): `DELETE /me {password}` anonymizes instead of deleting, see below
+
+### Account deletion
+
+`DELETE /me {password}` runs in one transaction (`src/routes/account.rs`):
+
+- The `users` row stays so stories keep their shape: username becomes `deleted_<id>` (registration rejects the `deleted_` prefix), email becomes `deleted-<id>@deleted.invalid`, `pw_hash = '!'` (can never match), role back to unconfirmed, `deleted_at` set. The API shows authors through the virtual column `users.display_name`, which is `[deleted]` once `deleted_at` is set. Profiles of deleted users are 404.
+- Deleted: sessions, email tokens, notifications, snippet and comment votes (row by row, so the vote triggers take them back out of scores and karma), moderator roles, place bans, badges. Other users' notifications that name them (`by`, `from`) are rewritten to `[deleted]`, and `notify()` skips deleted accounts.
+- Kept: their stories, parts and comments (credited to `[deleted]`), the karma earned from other people's votes on that writing, and the PlotPoints ledger (purchase records).
+- **Owned places are transferred to the `storytime` system account** instead of blocking the deletion: a user can always leave, and the place keeps working. A site admin can hand it to a new owner afterwards (`POST /places/{slug}/transfer`).
+- Cached sessions are dropped (`state.sessions.forget_user`) and the response clears the cookie, so every device is signed out at once.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { api, message } from '#lib/api.ts';
 	import { timeAgo } from '#lib/format.ts';
 
@@ -9,6 +9,7 @@
 	let resent = $state('');
 	let pw = $state({ current: '', next: '', msg: '', err: '' });
 	let em = $state({ email: '', password: '', msg: '', err: '' });
+	let del = $state({ password: '', sure: false, err: '' });
 
 	async function resend() {
 		try {
@@ -39,6 +40,17 @@
 			await invalidate('app:session');
 		} catch (err) {
 			em.err = message(err);
+		}
+	}
+
+	async function deleteAccount(e: SubmitEvent) {
+		e.preventDefault();
+		del.err = '';
+		try {
+			await api(fetch, '/me', { method: 'DELETE', body: { password: del.password } });
+			await goto('/', { invalidateAll: true });
+		} catch (err) {
+			del.err = message(err);
 		}
 	}
 
@@ -114,6 +126,27 @@
 		{/if}
 		<a class="btn" href="/shop">Badge shop</a>
 	</section>
+
+	<section class="panel panel-pad">
+		<h2>Your data</h2>
+		<p class="hint">Download everything StoryTime stores about you as a JSON file: your profile, email, stories, parts, comments, votes, badges, PlotPoints history and notifications.</p>
+		<a class="btn" href="/api/me/export" download>Export my data</a>
+	</section>
+
+	<section class="panel panel-pad danger">
+		<h2>Delete account</h2>
+		<p class="hint">
+			Your username, email, password, votes, badges and notifications are erased and you're signed out everywhere.
+			Stories, parts and comments you wrote stay up, credited to <i>[deleted]</i>. Places you own are handed to the StoryTime team.
+			This can't be undone.
+		</p>
+		<form onsubmit={deleteAccount}>
+			{#if del.err}<p class="alert alert-error">{del.err}</p>{/if}
+			<div class="field"><label for="delpw">Password</label><input id="delpw" type="password" autocomplete="current-password" bind:value={del.password} required /></div>
+			<label class="check"><input type="checkbox" bind:checked={del.sure} required /> I understand my account can't be restored.</label>
+			<button class="btn btn-danger" disabled={!del.sure}>Delete my account</button>
+		</form>
+	</section>
 </main>
 
 <style>
@@ -174,5 +207,15 @@
 	}
 	.hint {
 		color: var(--graphite);
+	}
+	.danger h2 {
+		color: var(--ribbon);
+	}
+	.check {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		margin-bottom: 14px;
+		font-size: 14px;
 	}
 </style>

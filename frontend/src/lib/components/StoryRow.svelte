@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { compact, plural } from '#lib/format.ts';
+	import { compact, plural, profileHref } from '#lib/format.ts';
 	import type { StoryCard } from '#lib/types.ts';
 	import PageTicks from './PageTicks.svelte';
 	import StoryStatus from './StoryStatus.svelte';
@@ -15,7 +15,7 @@
 	<div class="body">
 		<div class="meta">
 			{#if showPlace}<a class="where" href="/p/{story.place}">{story.place}</a>{/if}
-			<span>started by <a href="/u/{story.author}">{story.author}</a></span>
+			<span>started by <a href={profileHref(story.author)}>{story.author}</a></span>
 		</div>
 		<h2><a href="/s/{story.id}">{story.title}</a></h2>
 		<p class="excerpt">{story.excerpt}</p>

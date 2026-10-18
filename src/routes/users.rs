@@ -34,6 +34,7 @@ pub fn router() -> Router<AppState> {
 async fn user_id(conn: &mut AsyncPgConnection, username: &str) -> AppResult<i64> {
     Ok(users::table
         .filter(lower(users::username).eq(lower(username)))
+        .filter(users::deleted_at.is_null())
         .select(users::id)
         .first(conn)
         .await?)
@@ -70,6 +71,7 @@ async fn profile(
     let mut conn = state.db.get().await?;
     let (user_id, username, role, karma, created_at) = users::table
         .filter(lower(users::username).eq(lower(&username)))
+        .filter(users::deleted_at.is_null())
         .select((
             users::id,
             users::username,

@@ -257,7 +257,7 @@ macro_rules! part_columns {
     () => {
         (
             snippets::id,
-            users::username,
+            users::display_name,
             snippets::body,
             snippets::depth,
             snippets::score,
@@ -296,7 +296,7 @@ async fn show(
         .select((
             stories::title,
             places::slug,
-            users::username,
+            users::display_name,
             stories::status,
             stories::canon_depth,
             stories::canon_tip,

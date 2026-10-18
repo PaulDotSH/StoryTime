@@ -7,7 +7,7 @@
 	import VoteButtons from '#lib/components/VoteButtons.svelte';
 	import { api, message } from '#lib/api.ts';
 	import { clock } from '#lib/clock.svelte.ts';
-	import { plural, timeAgo, timeLeft } from '#lib/format.ts';
+	import { plural, timeAgo, timeLeft, profileHref } from '#lib/format.ts';
 	import type { Page, Part } from '#lib/types.ts';
 	import { PERMS } from '#lib/types.ts';
 
@@ -158,7 +158,7 @@
 	<header class="story-head">
 		<div class="meta">
 			<a class="where" href="/p/{story.place}">{story.place}</a>
-			<span>started by <a href="/u/{story.author}">{story.author}</a></span>
+			<span>started by <a href={profileHref(story.author)}>{story.author}</a></span>
 			{#if story.created_at}<span>{timeAgo(story.created_at, clock.now)}</span>{/if}
 			{#each story.tags as t (t)}<a class="tag" href="/p/{story.place}?tag={encodeURIComponent(t)}">{t}</a>{/each}
 		</div>
@@ -180,7 +180,7 @@
 			<article class="part">
 				<span class="node" aria-hidden="true">{i + 1}</span>
 				<div class="part-by">
-					<a href="/u/{p.author}"><b>{p.author}</b></a>
+					<a href={profileHref(p.author)}><b>{p.author}</b></a>
 					<span>{byline(p, i)}</span>
 					{#if p.edited_at}<span>edited</span>{/if}
 					{#if p.is_final}<span class="ending-note">The ending</span>{/if}
@@ -230,7 +230,7 @@
 							/>
 							<div>
 								<div class="part-by">
-									<a href="/u/{c.author}"><b>{c.author}</b></a>
+									<a href={profileHref(c.author)}><b>{c.author}</b></a>
 									<span>{timeAgo(c.created_at, clock.now)}</span>
 									{#if c.edited_at}<span>edited</span>{/if}
 									{#if c.id === leadingId}<span class="lead-note">Leading</span>{/if}

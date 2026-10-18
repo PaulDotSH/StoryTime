@@ -184,6 +184,8 @@ diesel::table! {
         karma -> Int4,
         plot_points -> Int4,
         created_at -> Timestamptz,
+        deleted_at -> Nullable<Timestamptz>,
+        display_name -> Text,
     }
 }
 

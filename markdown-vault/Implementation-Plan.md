@@ -482,7 +482,7 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
 4. Refunds: `charge.refunded` writes a negative `refund` ledger entry. If the user already spent the points, the balance CHECK refuses; flag the account for an admin instead of going negative.
 5. Test locally with `stripe listen --forward-to localhost:5431/stripe/webhook` and test cards.
 
-Also still open: account deletion (anonymize the user row, keep their writing as "[deleted]").
+Account deletion and data export are done (`DELETE /me`, `GET /me/export`); see Operations.md, "Account deletion".
 
 Phases 0→1→2 are sequential (phase 0 now includes the schema, because the ORM switch would otherwise mean porting to the old schema and then again to the new one). After phase 2, phases 3, 4 and 5 are independent of one another, and phase 6 can start against the phase-2 API.
 

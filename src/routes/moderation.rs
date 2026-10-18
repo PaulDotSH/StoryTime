@@ -44,6 +44,7 @@ pub struct Target {
 pub async fn find_user(conn: &mut AsyncPgConnection, username: &str) -> AppResult<Target> {
     let found = users::table
         .filter(lower(users::username).eq(lower(username.trim())))
+        .filter(users::deleted_at.is_null())
         .select((users::id, users::username, users::role))
         .first::<(i64, String, Role)>(conn)
         .await
@@ -346,7 +347,7 @@ async fn queue(
             stories::id,
             stories::title,
             snippets::depth,
-            users::username,
+            users::display_name,
             snippets::body,
             snippets::created_at,
         ))

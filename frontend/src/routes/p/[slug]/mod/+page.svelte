@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
 	import { api, message } from '#lib/api.ts';
-	import { timeAgo } from '#lib/format.ts';
+	import { timeAgo, profileHref } from '#lib/format.ts';
 	import { PERMS, PERM_LABELS } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -60,7 +60,7 @@
 					<div class="meta">
 						<b>{q.kind === 'story' ? 'New story' : 'Continuation'}</b>
 						<span>{q.kind === 'story' ? q.story_title : `in “${q.story_title}”`}</span>
-						<span>by <a class="link" href="/u/{q.author}">{q.author}</a></span>
+						<span>by <a class="link" href={profileHref(q.author)}>{q.author}</a></span>
 						<span>{timeAgo(q.created_at)}</span>
 					</div>
 					<p class="story-text-body">{q.body}</p>

@@ -3,11 +3,11 @@ use diesel::expression::AsExpression;
 use diesel::pg::{Pg, PgValue};
 use diesel::prelude::*;
 use diesel::serialize::{self, Output, ToSql};
-use diesel::sql_types::SmallInt;
+use diesel::sql_types::{Jsonb, SmallInt};
 use diesel_async::{AsyncPgConnection, RunQueryDsl};
 use serde::Serialize;
 
-use crate::db::schema::notifications;
+use crate::db::schema::{notifications, users};
 
 /// What a notification is about. `data` carries the kind-specific details (ids, names).
 #[repr(i16)]
@@ -56,17 +56,27 @@ impl ToSql<SmallInt, Pg> for Kind {
     }
 }
 
+/// Deleted accounts get nothing (their writing can still become canon, finish, etc.).
 pub async fn notify(
     conn: &mut AsyncPgConnection,
     user_id: i64,
     kind: Kind,
     data: serde_json::Value,
 ) -> QueryResult<()> {
+    let recipient = users::table
+        .filter(users::id.eq(user_id))
+        .filter(users::deleted_at.is_null())
+        .select((
+            users::id,
+            kind.into_sql::<SmallInt>(),
+            data.into_sql::<Jsonb>(),
+        ));
     diesel::insert_into(notifications::table)
-        .values((
-            notifications::user_id.eq(user_id),
-            notifications::kind.eq(kind),
-            notifications::data.eq(data),
+        .values(recipient)
+        .into_columns((
+            notifications::user_id,
+            notifications::kind,
+            notifications::data,
         ))
         .execute(conn)
         .await

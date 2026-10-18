@@ -48,6 +48,10 @@ fn validate_username(name: &str) -> AppResult<()> {
             "Usernames are 3–24 characters: letters, numbers and underscores.".into(),
         ));
     }
+    // Reserved for anonymized accounts (`deleted_<id>`, see routes/me.rs).
+    if name.to_ascii_lowercase().starts_with("deleted_") {
+        return Err(AppError::Validation("That username is reserved.".into()));
+    }
     Ok(())
 }
 

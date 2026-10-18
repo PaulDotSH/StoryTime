@@ -78,7 +78,7 @@ async fn show(
             places::id,
             places::description,
             places::rules,
-            users::username,
+            users::display_name,
             places::require_approval,
             places::created_at,
         ))
@@ -248,6 +248,7 @@ async fn transfer(
 
     let target = users::table
         .filter(lower(users::username).eq(lower(body.new_owner.trim())))
+        .filter(users::deleted_at.is_null())
         .select((users::id, users::role, users::banned_until))
         .first::<(i64, Role, Option<DateTime<Utc>>)>(&mut conn)
         .await
