@@ -13,6 +13,10 @@ pub struct Config {
     /// `None` = no SMTP configured; outgoing mail is written to the log instead.
     pub smtp: Option<SmtpConfig>,
     pub mail_from: String,
+    /// Length of one story round. 24 hours in production; shorten it for local demos.
+    pub round_secs: i64,
+    /// Run the background worker (canonization, hot ranking, cleanup) in this process.
+    pub run_worker: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -52,6 +56,8 @@ impl Config {
             cookie_secure: parse("COOKIE_SECURE", "true")?,
             smtp,
             mail_from: var_or("MAIL_FROM", "StoryTime <no-reply@storytime.local>"),
+            round_secs: parse::<i64>("ROUND_MINUTES", "1440")? * 60,
+            run_worker: parse("RUN_WORKER", "true")?,
         })
     }
 }

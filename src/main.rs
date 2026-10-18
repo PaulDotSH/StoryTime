@@ -25,6 +25,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         mailer: Mailer::new(&config)?,
         config: Arc::new(config),
     };
+    if state.config.run_worker {
+        storytime_backend::worker::spawn(state.clone());
+    }
     let listener = TcpListener::bind(state.config.bind_addr).await?;
     tracing::info!(addr = %state.config.bind_addr, "StoryTime backend listening");
 

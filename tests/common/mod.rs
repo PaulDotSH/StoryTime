@@ -43,6 +43,8 @@ impl TestApp {
             cookie_secure: false,
             smtp: None,
             mail_from: "StoryTime <test@storytime.local>".into(),
+            round_secs: 24 * 3600,
+            run_worker: false,
         };
         let pool = db::pool(&config.database_url, config.pool_size).unwrap();
         db::migrate(&pool).await.unwrap();
@@ -155,6 +157,14 @@ impl TestRequest {
     pub fn post(uri: &str) -> Self {
         Self {
             method: Method::POST,
+            uri: uri.into(),
+            headers: vec![],
+            json: None,
+        }
+    }
+    pub fn put(uri: &str) -> Self {
+        Self {
+            method: Method::PUT,
             uri: uri.into(),
             headers: vec![],
             json: None,

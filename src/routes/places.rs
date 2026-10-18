@@ -20,6 +20,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(create))
         .route("/{slug}", get(show).patch(edit))
+        .route("/{slug}/stories", get(crate::routes::feed::by_place))
         .route("/{slug}/transfer", post(transfer))
         .route("/{slug}/tags", post(add_tag))
         .route("/{slug}/tags/{tag_id}", delete(remove_tag))

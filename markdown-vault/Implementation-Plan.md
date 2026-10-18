@@ -419,6 +419,20 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
   - 12 integration tests.
   - Not done: the template-DB harness. Creating and migrating a database per test takes ~0.3s, which is fast enough for now.
 
+- **Phase 2, done (2026-10-18).**
+  - Stories: create (with tags), read (canon chain, round info, the viewer's votes), candidates with a `(score, id)` cursor, continue-the-tip (an atomic insert with `expected_tip`, one continuation per user per round, ending rules), edit until canon, withdraw a candidate.
+  - Votes: upsert/delete; no self-votes; only canon parts and open-round candidates are votable.
+  - Worker: one set-based statement closes due rounds with `SKIP LOCKED` and sends notifications. A 5-minute hot/score refresh and hourly cleanup also run.
+  - Feeds: hot, new, top, closing and finished, globally and per place, with tag filters and keyset cursors.
+  - 17 integration tests.
+  - **Measured on 200k stories / 878k snippets, with generic plans:**
+    - A place feed page 3,000 rows deep takes 0.36 ms.
+    - Candidates take 0.07 ms.
+    - The closing-soon feed takes 0.09 ms.
+    - Closing 200 rounds, notifications included, takes 28 ms.
+  - **Diesel gotcha:** diesel sends every value as a bind parameter, so a partial-index predicate like `status = $1` stops matching in generic plans. The same feed query went from 0.36 ms to 25 ms (parallel seq scan). Partial-index predicates therefore live in `src/stories.rs` as SQL literals (`listed()`, `open()`, …).
+  - Round length is configurable (`ROUND_MINUTES`) for demos.
+
 Phases 0→1→2 are sequential (phase 0 now includes the schema, because the ORM switch would otherwise mean porting to the old schema and then again to the new one). After phase 2, phases 3, 4 and 5 are independent of one another, and phase 6 can start against the phase-2 API.
 
 ## 6. Decisions (settled 2026-10-18)

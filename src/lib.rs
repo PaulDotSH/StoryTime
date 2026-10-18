@@ -6,6 +6,8 @@ pub mod mail;
 pub mod notifications;
 pub mod places;
 pub mod routes;
+pub mod stories;
+pub mod worker;
 
 use std::sync::Arc;
 use std::time::Duration;

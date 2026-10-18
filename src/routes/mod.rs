@@ -1,8 +1,11 @@
 pub mod auth;
+pub mod feed;
 pub mod me;
 pub mod notifications;
 pub mod places;
 pub mod shop;
+pub mod snippets;
+pub mod stories;
 pub mod users;
 
 use axum::extract::State;
@@ -18,7 +21,10 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         .nest("/auth", auth::router())
         .route("/me", get(me::get_me))
+        .route("/feed", get(feed::global))
         .nest("/places", places::router())
+        .nest("/stories", stories::router())
+        .nest("/snippets", snippets::router())
         .nest("/notifications", notifications::router())
         .nest("/users", users::router())
         .nest("/shop", shop::router())
