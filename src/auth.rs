@@ -5,10 +5,10 @@
 
 use std::sync::LazyLock;
 
+use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
-use argon2::Argon2;
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRequestParts, OptionalFromRequestParts};
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use base64::Engine;
@@ -32,7 +32,9 @@ pub const SESSION_COOKIE: &str = "st_session";
 pub const SESSION_TTL: Duration = Duration::days(30);
 
 #[repr(i16)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, AsExpression, FromSqlRow)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, AsExpression, FromSqlRow,
+)]
 #[diesel(sql_type = SmallInt)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
@@ -164,16 +166,16 @@ impl AuthUser {
     }
 }
 
-impl FromRequestParts<AppState> for AuthUser {
-    type Rejection = AppError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+impl AuthUser {
+    async fn from_cookie(parts: &Parts, state: &AppState) -> AppResult<Option<Self>> {
         let jar = CookieJar::from_headers(&parts.headers);
-        let token = jar
+        let Some(token) = jar
             .get(SESSION_COOKIE)
             .map(|c| c.value())
             .filter(|t| !t.is_empty())
-            .ok_or(AppError::Unauthorized)?;
+        else {
+            return Ok(None);
+        };
 
         let mut conn = state.db.get().await?;
         let row = sessions::table
@@ -185,7 +187,33 @@ impl FromRequestParts<AppState> for AuthUser {
             .await
             .optional()?;
 
-        let (id, username, role, banned_until) = row.ok_or(AppError::Unauthorized)?;
-        Ok(AuthUser { id, username, role, banned_until })
+        Ok(row.map(|(id, username, role, banned_until)| AuthUser {
+            id,
+            username,
+            role,
+            banned_until,
+        }))
+    }
+}
+
+impl FromRequestParts<AppState> for AuthUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        Self::from_cookie(parts, state)
+            .await?
+            .ok_or(AppError::Unauthorized)
+    }
+}
+
+/// `Option<AuthUser>` in a handler: `None` for anonymous visitors (or an expired cookie).
+impl OptionalFromRequestParts<AppState> for AuthUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Option<Self>, AppError> {
+        Self::from_cookie(parts, state).await
     }
 }

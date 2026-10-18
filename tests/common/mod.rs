@@ -51,7 +51,12 @@ impl TestApp {
             mailer: Mailer::new(&config).unwrap(),
             config: Arc::new(config),
         };
-        Self { router: app(state.clone()), state, admin_url, db_name }
+        Self {
+            router: app(state.clone()),
+            state,
+            admin_url,
+            db_name,
+        }
     }
 
     /// Drops the test database. Call at the end of each test.
@@ -61,7 +66,10 @@ impl TestApp {
         drop(self.state);
         let mut admin = AsyncPgConnection::establish(&self.admin_url).await.unwrap();
         admin
-            .batch_execute(&format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", self.db_name))
+            .batch_execute(&format!(
+                "DROP DATABASE IF EXISTS {} WITH (FORCE)",
+                self.db_name
+            ))
             .await
             .unwrap();
     }
@@ -72,25 +80,46 @@ impl TestApp {
     }
 
     pub async fn call(&self, req: TestRequest) -> TestResponse {
-        let mut builder = Request::builder().method(req.method).uri(req.uri);
-        for (k, v) in req.headers {
-            builder = builder.header(k, v);
-        }
-        let body = match req.json {
-            Some(json) => {
-                builder = builder.header(header::CONTENT_TYPE, "application/json");
-                Body::from(json.to_string())
-            }
-            None => Body::empty(),
-        };
-        let res = self.router.clone().oneshot(builder.body(body).unwrap()).await.unwrap();
-        let status = res.status();
-        let headers = res.headers().clone();
-        let bytes = res.into_body().collect().await.unwrap().to_bytes();
-        let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        TestResponse { status, headers, json }
+        send(self.router.clone(), req).await
     }
 
+    /// Registers a user with a confirmed email (role "user") and returns the session cookie.
+    pub async fn confirmed(&self, username: &str) -> String {
+        let cookie = self.register(username).await;
+        self.sql(&format!(
+            "UPDATE users SET role = 2 WHERE username = '{username}'"
+        ))
+        .await;
+        cookie
+    }
+}
+
+/// Sends one request through the router. A free function so tests can run it on spawned tasks.
+pub async fn send(router: Router, req: TestRequest) -> TestResponse {
+    let mut builder = Request::builder().method(req.method).uri(req.uri);
+    for (k, v) in req.headers {
+        builder = builder.header(k, v);
+    }
+    let body = match req.json {
+        Some(json) => {
+            builder = builder.header(header::CONTENT_TYPE, "application/json");
+            Body::from(json.to_string())
+        }
+        None => Body::empty(),
+    };
+    let res = router.oneshot(builder.body(body).unwrap()).await.unwrap();
+    let status = res.status();
+    let headers = res.headers().clone();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    TestResponse {
+        status,
+        headers,
+        json,
+    }
+}
+
+impl TestApp {
     /// Registers a user and returns the session cookie (`st_session=...`).
     pub async fn register(&self, username: &str) -> String {
         let res = self
@@ -101,10 +130,12 @@ impl TestApp {
             })))
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{:?}", res.json);
-        res.session_cookie().expect("register sets a session cookie")
+        res.session_cookie()
+            .expect("register sets a session cookie")
     }
 }
 
+#[derive(Clone)]
 pub struct TestRequest {
     method: Method,
     uri: String,
@@ -114,10 +145,36 @@ pub struct TestRequest {
 
 impl TestRequest {
     pub fn get(uri: &str) -> Self {
-        Self { method: Method::GET, uri: uri.into(), headers: vec![], json: None }
+        Self {
+            method: Method::GET,
+            uri: uri.into(),
+            headers: vec![],
+            json: None,
+        }
     }
     pub fn post(uri: &str) -> Self {
-        Self { method: Method::POST, uri: uri.into(), headers: vec![], json: None }
+        Self {
+            method: Method::POST,
+            uri: uri.into(),
+            headers: vec![],
+            json: None,
+        }
+    }
+    pub fn patch(uri: &str) -> Self {
+        Self {
+            method: Method::PATCH,
+            uri: uri.into(),
+            headers: vec![],
+            json: None,
+        }
+    }
+    pub fn delete(uri: &str) -> Self {
+        Self {
+            method: Method::DELETE,
+            uri: uri.into(),
+            headers: vec![],
+            json: None,
+        }
     }
     pub fn json(mut self, json: Value) -> Self {
         self.json = Some(json);

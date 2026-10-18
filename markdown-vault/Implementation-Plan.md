@@ -408,6 +408,17 @@ GET    /shop/badges                POST /shop/badges/{id}/buy
 | **6. Frontend** | New SvelteKit 2 / Svelte 5 app with `adapter-node`, replacing the old shell (carry over the logo and styles). Pages: feeds, place, story reader (canon chain + candidates + countdown + vote), write/continue editor (markdown), comments, notifications, profile, settings, shop, mod queue | A new user can sign up, confirm, read, write, vote and get notified in the browser |
 | **7. Hardening** | Rate limits, load test (`oha`/k6) on the seeded dataset, `EXPLAIN` review of every hot query, `pg_stat_statements` dashboard, backups (`pg_dump`/WAL-G) | p95 < 50ms for feed/story reads at target load |
 
+### Progress
+
+- **Phase 0, done (2026-10-18).** Diesel-async foundation, schema v2 + seed, session auth, auth routes, `/me`, `/shop/badges`. 6 integration tests.
+- **Phase 1, done (2026-10-18).**
+  - Places: list, show (with tags, moderators, open-story count and the viewer's `my_perms`), create (10k karma or admin), edit, transfer (notifies the new owner), tag add/remove. Moderator permissions are bitflags in `src/places.rs`.
+  - Notifications: cursor pagination (`?before=`), unread count, mark read/unread.
+  - Public profiles at `/users/{username}`, with badges and owned places.
+  - Atomic badge purchase with a PP ledger entry. A concurrency test shows it never overdraws or double-buys.
+  - 12 integration tests.
+  - Not done: the template-DB harness. Creating and migrating a database per test takes ~0.3s, which is fast enough for now.
+
 Phases 0→1→2 are sequential (phase 0 now includes the schema, because the ORM switch would otherwise mean porting to the old schema and then again to the new one). After phase 2, phases 3, 4 and 5 are independent of one another, and phase 6 can start against the phase-2 API.
 
 ## 6. Decisions (settled 2026-10-18)

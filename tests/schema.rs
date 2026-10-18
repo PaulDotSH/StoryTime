@@ -57,13 +57,41 @@ async fn vote_trigger_tracks_snippet_karma_and_story_score() {
     };
 
     app.sql(&vote(1)).await;
-    assert_eq!(scores(&app).await, Scores { snippet: 1, karma: 1, story: 1 });
+    assert_eq!(
+        scores(&app).await,
+        Scores {
+            snippet: 1,
+            karma: 1,
+            story: 1
+        }
+    );
     app.sql(&vote(1)).await; // repeat is a no-op
-    assert_eq!(scores(&app).await, Scores { snippet: 1, karma: 1, story: 1 });
+    assert_eq!(
+        scores(&app).await,
+        Scores {
+            snippet: 1,
+            karma: 1,
+            story: 1
+        }
+    );
     app.sql(&vote(-1)).await; // changing the vote applies a delta of -2
-    assert_eq!(scores(&app).await, Scores { snippet: -1, karma: -1, story: -1 });
+    assert_eq!(
+        scores(&app).await,
+        Scores {
+            snippet: -1,
+            karma: -1,
+            story: -1
+        }
+    );
     app.sql("DELETE FROM snippet_votes;").await;
-    assert_eq!(scores(&app).await, Scores { snippet: 0, karma: 0, story: 0 });
+    assert_eq!(
+        scores(&app).await,
+        Scores {
+            snippet: 0,
+            karma: 0,
+            story: 0
+        }
+    );
 
     app.cleanup().await;
 }
@@ -75,9 +103,11 @@ async fn constraints_hold() {
     let mut conn = app.state.db.get().await.unwrap();
 
     // Plot points can't go negative, whatever the app code does.
-    let overdraft = diesel::sql_query("UPDATE users SET plot_points = plot_points - 1 WHERE username = 'buyer'")
-        .execute(&mut conn)
-        .await;
+    let overdraft = diesel::sql_query(
+        "UPDATE users SET plot_points = plot_points - 1 WHERE username = 'buyer'",
+    )
+    .execute(&mut conn)
+    .await;
     assert!(overdraft.is_err());
 
     // A badge can be owned once.

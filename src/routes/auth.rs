@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::AppState;
 use crate::auth::{self, AuthUser, Role, SESSION_COOKIE};
+use crate::db::lower;
 use crate::db::models::Me;
 use crate::db::schema::{email_tokens, sessions, users};
 use crate::error::{AppError, AppResult, unique_violation};
@@ -18,11 +19,6 @@ use crate::routes::me::load_me;
 const PURPOSE_CONFIRM: i16 = 0;
 const CONFIRM_TTL: Duration = Duration::hours(24);
 const RESEND_COOLDOWN: Duration = Duration::seconds(60);
-
-#[diesel::declare_sql_function]
-extern "SQL" {
-    fn lower(x: diesel::sql_types::Text) -> diesel::sql_types::Text;
-}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -42,7 +38,9 @@ pub struct Register {
 
 fn validate_registration(r: &Register) -> AppResult<()> {
     let name_ok = (3..=24).contains(&r.username.len())
-        && r.username.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        && r.username
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
     if !name_ok {
         return Err(AppError::Validation(
             "Usernames are 3–24 characters: letters, numbers and underscores.".into(),
@@ -57,7 +55,9 @@ fn validate_registration(r: &Register) -> AppResult<()> {
         return Err(AppError::Validation("Enter a valid email address.".into()));
     }
     if !(8..=128).contains(&r.password.chars().count()) {
-        return Err(AppError::Validation("Passwords are 8–128 characters.".into()));
+        return Err(AppError::Validation(
+            "Passwords are 8–128 characters.".into(),
+        ));
     }
     Ok(())
 }
@@ -140,12 +140,17 @@ async fn login(
     Ok((jar, Json(me)))
 }
 
-async fn logout(State(state): State<AppState>, jar: CookieJar) -> AppResult<(StatusCode, CookieJar)> {
+async fn logout(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> AppResult<(StatusCode, CookieJar)> {
     if let Some(cookie) = jar.get(SESSION_COOKIE) {
         let mut conn = state.db.get().await?;
-        diesel::delete(sessions::table.filter(sessions::token_hash.eq(auth::hash_token(cookie.value()))))
-            .execute(&mut conn)
-            .await?;
+        diesel::delete(
+            sessions::table.filter(sessions::token_hash.eq(auth::hash_token(cookie.value()))),
+        )
+        .execute(&mut conn)
+        .await?;
     }
     let jar = jar.add(auth::clear_session_cookie(state.config.cookie_secure));
     Ok((StatusCode::NO_CONTENT, jar))
@@ -163,7 +168,10 @@ struct ConfirmedUser {
     id: i64,
 }
 
-async fn confirm(State(state): State<AppState>, Json(body): Json<Confirm>) -> AppResult<StatusCode> {
+async fn confirm(
+    State(state): State<AppState>,
+    Json(body): Json<Confirm>,
+) -> AppResult<StatusCode> {
     let mut conn = state.db.get().await?;
     // Consume the token and promote the account in one atomic statement.
     let confirmed = diesel::sql_query(
@@ -192,7 +200,9 @@ async fn confirm(State(state): State<AppState>, Json(body): Json<Confirm>) -> Ap
 
 async fn resend(State(state): State<AppState>, user: AuthUser) -> AppResult<StatusCode> {
     if user.role != Role::Unconfirmed {
-        return Err(AppError::Conflict("Your email is already confirmed.".into()));
+        return Err(AppError::Conflict(
+            "Your email is already confirmed.".into(),
+        ));
     }
     let mut conn = state.db.get().await?;
     let recent: i64 = email_tokens::table

@@ -1,6 +1,9 @@
 pub mod auth;
 pub mod me;
+pub mod notifications;
+pub mod places;
 pub mod shop;
+pub mod users;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -15,7 +18,10 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         .nest("/auth", auth::router())
         .route("/me", get(me::get_me))
-        .route("/shop/badges", get(shop::list_badges))
+        .nest("/places", places::router())
+        .nest("/notifications", notifications::router())
+        .nest("/users", users::router())
+        .nest("/shop", shop::router())
 }
 
 /// Liveness + database reachability.

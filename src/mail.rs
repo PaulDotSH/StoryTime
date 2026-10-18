@@ -25,8 +25,8 @@ impl Mailer {
                 }
                 .port(smtp.port);
                 if !smtp.user.is_empty() {
-                    builder = builder
-                        .credentials(Credentials::new(smtp.user.clone(), smtp.pass.clone()));
+                    builder =
+                        builder.credentials(Credentials::new(smtp.user.clone(), smtp.pass.clone()));
                 }
                 Some(builder.build())
             }

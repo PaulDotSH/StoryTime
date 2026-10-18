@@ -37,7 +37,9 @@ async fn spoofed_identity_headers_are_ignored() {
             .await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "cookie {cookie:?}");
     }
-    let res = app.call(TestRequest::get("/me").header("id", "storytime")).await;
+    let res = app
+        .call(TestRequest::get("/me").header("id", "storytime"))
+        .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED);
 
     app.cleanup().await;
@@ -67,7 +69,9 @@ async fn register_confirm_login_logout() {
     assert_eq!(me.json["username"], "Marisol");
 
     // Resend right after registering is rate limited.
-    let res = app.call(TestRequest::post("/auth/resend").cookie(&cookie)).await;
+    let res = app
+        .call(TestRequest::post("/auth/resend").cookie(&cookie))
+        .await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS);
 
     // Confirm with a known token (the real one only exists in the email).
@@ -79,50 +83,83 @@ async fn register_confirm_login_logout() {
          VALUES ('\\x{hex}', {user_id}, 0, now() + interval '1 hour');"
     ))
     .await;
-    let res = app.call(TestRequest::post("/auth/confirm").json(json!({ "token": token }))).await;
+    let res = app
+        .call(TestRequest::post("/auth/confirm").json(json!({ "token": token })))
+        .await;
     assert_eq!(res.status, StatusCode::NO_CONTENT);
     let me = app.call(TestRequest::get("/me").cookie(&cookie)).await;
     assert_eq!(me.json["role"], "user");
 
     // Tokens are single use; resend is refused once confirmed.
-    let res = app.call(TestRequest::post("/auth/confirm").json(json!({ "token": token }))).await;
+    let res = app
+        .call(TestRequest::post("/auth/confirm").json(json!({ "token": token })))
+        .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
-    let res = app.call(TestRequest::post("/auth/resend").cookie(&cookie)).await;
+    let res = app
+        .call(TestRequest::post("/auth/resend").cookie(&cookie))
+        .await;
     assert_eq!(res.status, StatusCode::CONFLICT);
 
     // Wrong password and unknown user get the same answer.
     let wrong = app
-        .call(TestRequest::post("/auth/login").json(json!({ "login": "marisol", "password": "nope nope nope" })))
+        .call(
+            TestRequest::post("/auth/login")
+                .json(json!({ "login": "marisol", "password": "nope nope nope" })),
+        )
         .await;
     let unknown = app
-        .call(TestRequest::post("/auth/login").json(json!({ "login": "nobody", "password": "nope nope nope" })))
+        .call(
+            TestRequest::post("/auth/login")
+                .json(json!({ "login": "nobody", "password": "nope nope nope" })),
+        )
         .await;
     assert_eq!(wrong.status, StatusCode::BAD_REQUEST);
     assert_eq!(wrong.json, unknown.json);
 
     // The system account can't be logged into.
     let res = app
-        .call(TestRequest::post("/auth/login").json(json!({ "login": "storytime", "password": "!" })))
+        .call(
+            TestRequest::post("/auth/login").json(json!({ "login": "storytime", "password": "!" })),
+        )
         .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
 
     // Login works case-insensitively by username or email, and sessions are independent.
     let by_name = app
-        .call(TestRequest::post("/auth/login").json(json!({ "login": "MARISOL", "password": "correct horse battery" })))
+        .call(
+            TestRequest::post("/auth/login")
+                .json(json!({ "login": "MARISOL", "password": "correct horse battery" })),
+        )
         .await;
     assert_eq!(by_name.status, StatusCode::OK);
     let second = by_name.session_cookie().unwrap();
     let by_email = app
-        .call(TestRequest::post("/auth/login").json(json!({ "login": "marisol@example.com", "password": "correct horse battery" })))
+        .call(
+            TestRequest::post("/auth/login").json(
+                json!({ "login": "marisol@example.com", "password": "correct horse battery" }),
+            ),
+        )
         .await;
     assert_eq!(by_email.status, StatusCode::OK);
 
     // Logout ends only that session.
-    let res = app.call(TestRequest::post("/auth/logout").cookie(&second)).await;
+    let res = app
+        .call(TestRequest::post("/auth/logout").cookie(&second))
+        .await;
     assert_eq!(res.status, StatusCode::NO_CONTENT);
     assert!(res.set_cookie().unwrap().contains("Max-Age=0"));
-    assert_eq!(app.call(TestRequest::get("/me").cookie(&second)).await.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(app.call(TestRequest::get("/me").cookie(&cookie)).await.status, StatusCode::OK);
+    assert_eq!(
+        app.call(TestRequest::get("/me").cookie(&second))
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        app.call(TestRequest::get("/me").cookie(&cookie))
+            .await
+            .status,
+        StatusCode::OK
+    );
 
     app.cleanup().await;
 }
@@ -133,15 +170,35 @@ async fn registration_validation_and_conflicts() {
     app.register("quill_and_ash").await;
 
     let cases = [
-        (json!({ "username": "QUILL_AND_ASH", "email": "other@example.com", "password": "long enough pw" }), StatusCode::CONFLICT),
-        (json!({ "username": "someone", "email": "QUILL_AND_ASH@example.com", "password": "long enough pw" }), StatusCode::CONFLICT),
-        (json!({ "username": "ab", "email": "a@example.com", "password": "long enough pw" }), StatusCode::UNPROCESSABLE_ENTITY),
-        (json!({ "username": "bad name", "email": "a@example.com", "password": "long enough pw" }), StatusCode::UNPROCESSABLE_ENTITY),
-        (json!({ "username": "okname", "email": "not-an-email", "password": "long enough pw" }), StatusCode::UNPROCESSABLE_ENTITY),
-        (json!({ "username": "okname", "email": "a@example.com", "password": "short" }), StatusCode::UNPROCESSABLE_ENTITY),
+        (
+            json!({ "username": "QUILL_AND_ASH", "email": "other@example.com", "password": "long enough pw" }),
+            StatusCode::CONFLICT,
+        ),
+        (
+            json!({ "username": "someone", "email": "QUILL_AND_ASH@example.com", "password": "long enough pw" }),
+            StatusCode::CONFLICT,
+        ),
+        (
+            json!({ "username": "ab", "email": "a@example.com", "password": "long enough pw" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({ "username": "bad name", "email": "a@example.com", "password": "long enough pw" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({ "username": "okname", "email": "not-an-email", "password": "long enough pw" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (
+            json!({ "username": "okname", "email": "a@example.com", "password": "short" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
     ];
     for (body, expected) in cases {
-        let res = app.call(TestRequest::post("/auth/register").json(body.clone())).await;
+        let res = app
+            .call(TestRequest::post("/auth/register").json(body.clone()))
+            .await;
         assert_eq!(res.status, expected, "{body} -> {:?}", res.json);
         assert!(res.json["error"].is_string());
     }
