@@ -1,4 +1,4 @@
-/** @type {import('@sveltejs/kit').Handle} */
+/** @type {import('@sveltejs/kit/hooks').Handle} */
 export function handle({ event, resolve }) {
     // Retrieve the Rust-generated token from the cookie
     const token = event.cookies.get('TOKEN');

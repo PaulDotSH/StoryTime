@@ -1,16 +1,13 @@
 use crate::user::Role;
 use axum::http::HeaderMap;
-use rand::{
-    distributions::{Alphanumeric, DistString},
-    thread_rng,
-};
+use rand::distr::{Alphanumeric, SampleString};
 
 pub static MAX_INDEX: i16 = 9;
 pub static MIN_INDEX: i16 = 2;
 // pub static FORMAT: &str = "%Y-%m-%d %H:%M:%S%.f";
 pub static MIN_PLACE_CREATION_SCORE: i32 = 10_000;
 pub fn generate_token(length: usize) -> String {
-    Alphanumeric.sample_string(&mut thread_rng(), length)
+    Alphanumeric.sample_string(&mut rand::rng(), length)
 }
 
 // Using expect in all of these functions since we set these headers in the auth handler, and the request wont arrive in an endpoint if these aren't set

@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import * as api from '$lib/api.js';
+import * as api from '#lib/api.js';
 
 export async function load({ request, cookies, locals }) {
 	if (!locals.user) throw redirect(302, '/login');

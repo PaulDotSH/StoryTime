@@ -1,5 +1,5 @@
 <script>
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 </script>
 
 <nav class="navbar navbar-light">
@@ -7,30 +7,30 @@
 		<a class="navbar-brand" href="/">StoryTime</a>
 		<ul class="nav navbar-nav pull-xs-right">
 			<li class="nav-item">
-				<a class="nav-link" class:active={$page.url.pathname === '/'} href="/">Home</a>
+				<a class="nav-link" class:active={page.url.pathname === '/'} href="/">Home</a>
 			</li>
 
-			{#if $page.data.user}
+			{#if page.data.user}
 				<li class="nav-item">
-					<a href="/snippet" class="nav-link" class:active={$page.url.pathname === '/snippet'}>
+					<a href="/snippet" class="nav-link" class:active={page.url.pathname === '/snippet'}>
 						<i class="ion-compose" />&nbsp;New Story
 					</a>
 				</li>
 
 				<li class="nav-item">
-					<a href="/profile/settings" class="nav-link" class:active={$page.url.pathname === '/settings'}>
-						<i class="ion-gear-a" />&nbsp; {$page.data.user.username}
+					<a href="/profile/settings" class="nav-link" class:active={page.url.pathname === '/settings'}>
+						<i class="ion-gear-a" />&nbsp; {page.data.user.username}
 					</a>
 				</li>
 			{:else}
 				<li class="nav-item">
-					<a href="/login" class="nav-link" class:active={$page.url.pathname === '/login'}>
+					<a href="/login" class="nav-link" class:active={page.url.pathname === '/login'}>
 						Sign in
 					</a>
 				</li>
 
 				<li class="nav-item">
-					<a href="/register" class="nav-link" class:active={$page.url.pathname === '/register'}>
+					<a href="/register" class="nav-link" class:active={page.url.pathname === '/register'}>
 						Sign up
 					</a>
 				</li>

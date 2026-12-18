@@ -1,9 +1,6 @@
 use crate::endpoints::common::generate_token;
 use crate::{error::AppError, user::Role, AppState};
-use argon2::{
-    password_hash::{rand_core::OsRng, SaltString},
-    Argon2, PasswordHasher,
-};
+use argon2::{Argon2, PasswordHasher};
 use axum::http::{header, HeaderMap};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{extract::State, Json};
@@ -24,9 +21,8 @@ pub async fn register_handler(
     State(state): State<AppState>,
     Json(payload): Json<CreateAccount>,
 ) -> Result<Response, AppError> {
-    let salt = SaltString::generate(&mut OsRng);
     let password = Argon2::default()
-        .hash_password(payload.password.as_bytes(), &salt)
+        .hash_password(payload.password.as_bytes())
         .unwrap();
 
     let token = generate_token(128);

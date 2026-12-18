@@ -64,9 +64,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let app = Router::new()
         .route("/auth-only", get(sample_response_handler))
-        .route("/snippets/:id", get(endpoints::story_snippet::get_story))
+        .route("/snippets/{id}", get(endpoints::story_snippet::get_story))
         .route(
-            "/snippets/:id/children",
+            "/snippets/{id}/children",
             get(endpoints::story_snippet::get_story_children),
         )
         .route(
@@ -74,33 +74,33 @@ async fn main() -> Result<(), Box<dyn Error>> {
             post(endpoints::story_snippet::new_story_snippet),
         )
         .route(
-            "/snippets/:id/new",
+            "/snippets/{id}/new",
             post(endpoints::story_snippet::new_story_snippet_continuation),
         )
         .route(
-            "/snippets/:id",
+            "/snippets/{id}",
             put(endpoints::story_snippet::edit_story_snippet),
         )
         .route(
-            "/snippets/:id/comments/new",
+            "/snippets/{id}/comments/new",
             post(endpoints::comments::new_comment),
         )
         .route(
-            "/snippets/:id/comments",
+            "/snippets/{id}/comments",
             get(endpoints::comments::get_story_comments),
         )
         .route("/places/new", post(endpoints::place::new_place))
         .route(
-            "/snippets/:id/vote",
+            "/snippets/{id}/vote",
             post(endpoints::story_snippet::vote_snippet),
         )
         .route(
-            "/snippets/:id/vote",
+            "/snippets/{id}/vote",
             delete(endpoints::story_snippet::remove_vote),
         )
-        .route("/comments/:id", put(endpoints::comments::edit_comment))
+        .route("/comments/{id}", put(endpoints::comments::edit_comment))
         .route(
-            "/notifications/:id/mark",
+            "/notifications/{id}/mark",
             post(endpoints::notifications::mark_notification),
         )
         .route(
@@ -112,7 +112,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             get(endpoints::notifications::get_notifications),
         )
         .route(
-            "/shop/badges/:id/buy",
+            "/shop/badges/{id}/buy",
             post(endpoints::profile_badges::buy_badge),
         )
         .route(
@@ -134,13 +134,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
         ))
         .route("/login", post(endpoints::login::login_handler))
         .route("/register", post(endpoints::register::register_handler))
-        .route("/confirm/:id", post(endpoints::email::confirm_email))
+        .route("/confirm/{id}", post(endpoints::email::confirm_email))
         .route(
-            "/profile/:username/badges",
+            "/profile/{username}/badges",
             get(endpoints::profile_badges::get_user_badges),
         )
         .route(
-            "/profile/:username",
+            "/profile/{username}",
             get(endpoints::profile::get_user_profile),
         )
         .route(

@@ -2,7 +2,7 @@ use crate::endpoints::common::*;
 use crate::user::Role::User;
 use crate::{error::AppError, AppState};
 use anyhow::anyhow;
-use axum::extract::{Path, Query};
+use axum::extract::{rejection::QueryRejection, Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{extract::State, Json};
@@ -98,7 +98,7 @@ pub async fn get_story(
 //TODO: Get comments too when the system is implemented
 pub async fn get_story_children(
     Path(id): Path<Uuid>,
-    pagination: Option<Query<StoryPagination>>,
+    pagination: Result<Query<StoryPagination>, QueryRejection>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<StorySnippet>>, AppError> {
     let Query(pagination) = pagination.unwrap_or_default();

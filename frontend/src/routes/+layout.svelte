@@ -1,10 +1,10 @@
 <script>
-	import { navigating } from '$app/stores';
+	import { navigating } from '$app/state';
 	import Nav from './Nav.svelte';
 	import PreloadingIndicator from './PreloadingIndicator.svelte';
 </script>
 
-{#if $navigating}
+{#if navigating.to}
 	<PreloadingIndicator />
 {/if}
 

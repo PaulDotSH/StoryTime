@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import * as api from '$lib/api.js'; // Update this to point to your Rust backend
+import * as api from '#lib/api.js'; // Update this to point to your Rust backend
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {

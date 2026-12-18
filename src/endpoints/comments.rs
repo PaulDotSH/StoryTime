@@ -2,7 +2,7 @@ use crate::endpoints::common::{get_role_from_header, get_username_from_header};
 use crate::user::Role::User;
 use crate::{error::AppError, AppState};
 use anyhow::anyhow;
-use axum::extract::{Path, Query};
+use axum::extract::{rejection::QueryRejection, Path, Query};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::{extract::State, Json};
@@ -119,7 +119,7 @@ pub struct Comment {
 
 pub async fn get_story_comments(
     Path(snippet_id): Path<Uuid>,
-    pagination: Option<Query<CommentPagination>>,
+    pagination: Result<Query<CommentPagination>, QueryRejection>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Comment>>, AppError> {
     let Query(pagination) = pagination.unwrap_or_default();

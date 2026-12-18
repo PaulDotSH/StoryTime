@@ -1,14 +1,14 @@
 <script>
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import Pagination from './Pagination.svelte';
 
 	/** @type {import('./$types').PageData} */
-	export let data;
+	let { data } = $props();
 
-	$: p = +($page.url.searchParams.get('page') ?? '1');
-	$: tag = $page.url.searchParams.get('tag');
-	$: tab = $page.url.searchParams.get('tab') ?? 'all';
-	$: page_link_base = tag ? `tag=${tag}` : `tab=${tab}`;
+	let p = $derived(+(page.url.searchParams.get('page') ?? '1'));
+	let tag = $derived(page.url.searchParams.get('tag'));
+	let tab = $derived(page.url.searchParams.get('tab') ?? 'all');
+	let page_link_base = $derived(tag ? `tag=${tag}` : `tab=${tab}`);
 </script>
 
 <svelte:head>
